@@ -120,6 +120,7 @@ const DEPTS = [
   { key: "intra2", name: "日內 B", get: B => B.intra2, rules: "同日內，只做日均成交額 ≥5 億 U 的大幣。" },
   { key: "intra3", name: "日內 C", get: B => B.intra3, rules: "同日內 B，加上 FOMC／CPI／非農公布前後 4 小時不開新單。" },
   { key: "intra4", name: "日內 D", get: B => B.intra4, rules: "同日內（成交額 ≥1 億 U），但前一天 BTC 收盤「趨勢上」（高於日線 EMA50 達 3%、非恐慌）不開新單——追已經漲多的市場不划算（11/08 第十七輪審查通過）。" },
+  { key: "evb", name: "事件括號單", get: B => B.evb, rules: "BTC、ETH：FOMC 決議／CPI／非農公布前一根 15 分K 收盤價 ±1×ATR14 掛雙向停止單，公布後 2 小時內先碰到哪邊就進哪邊、另一邊當停損（1R＝2×ATR）；先到 +2R 停利或 4 小時到期平倉；每場事件每幣 1 筆、最多 2 張。不看 EMA50。第三十九輪回測合格（合計 101 筆、63%、+0.70R、回撤 7.5%，樣本外 36 筆 +0.57R，鄰近 8/8），11/29 上線並列。" },
   { key: "scen", name: "劇本單", get: B => B.scen, rules: "盤前室（東京／倫敦／紐約）AI 劇本員寫劇本、下單員照劇本掛單，可多可空；每筆固定賠本金 1%。" },
   { key: "fib", name: "斐波下單員", get: B => B.fib, rules: "黃金、那指在各開盤：開盤前 2 小時區間，破區間後在 -0.5 反向掛單、停損 -1.0、目標回到 0 線；最多抱 4 小時。（回測扣成本不賺，實驗觀察組；11/11 滿 30 筆平均 −0.69R，依 10/31 規則停止新開單，紀錄保留）" },
   { key: "gnSwing", name: "黃金波段", get: B => B.gnSwing, rules: "黃金 4h 收盤突破 55 根新高（在 EMA200 之上）做多、跌破新低（在 EMA200 之下）做空；停損 2ATR。（觀察組）" },
@@ -171,9 +172,15 @@ function tmCal(G) {
 function orders(dk, G) {
   if (dk === "scen") return Object.values(G.waiting || {});
   if (dk === "fib") return (G.plan || []).map(p => ({ sym: p.sym, session: p.session, plan: p }));
+  if (dk === "evb") return (G.plan || []).map(p => ({ sym: p.sym, evb: p }));
   return [];
 }
 function orderCard(o, dk) {
+  if (o.evb) { const p = o.evb; return `<div class="pos"><div class="ph"><div><b>${esc(p.sym)}USDT</b><div class="tags"><span class="tag">事件 ${tw(p.T)}</span><span class="tag">${p.building ? "公布前・括號隨最新 15 分K 更新" : `已公布・等觸發（已看 ${p.scanned}/8 根）`}</span></div></div></div>
+    <div class="grid3"><div><span>基準價 P0</span><b>${fmt(p.P0)}</b></div><div><span>ATR14</span><b>${fmt(p.atr)}</b></div><div><span>&nbsp;</span><b></b></div>
+    <div><span>多單停止價</span><b class="up">${fmt(p.up)}</b></div><div><span>多單止損</span><b class="dn">${fmt(p.dn)}</b></div><div><span>多單止盈 (+2R)</span><b>${fmt(p.up + 2 * (p.up - p.dn))}</b></div>
+    <div><span>空單停止價</span><b class="dn">${fmt(p.dn)}</b></div><div><span>空單止損</span><b class="dn">${fmt(p.up)}</b></div><div><span>空單止盈 (+2R)</span><b>${fmt(p.dn - 2 * (p.up - p.dn))}</b></div></div>
+    <div class="okline">公布後 2 小時內先碰到哪邊就進哪邊；同一根兩邊都碰到就放棄。</div></div>`; }
   if (o.plan) { const p = o.plan; return `<div class="pos"><div class="ph"><div><b>${esc(p.sym)}</b><div class="tags"><span class="tag">${esc(p.session)} ${hm(p.T)}</span><span class="tag">${p.building ? "盤前・區間形成中" : p.armed ? (p.armed === "long" ? "已跌破・等多單" : "已突破・等空單") : "開盤中・等破區間"}</span></div></div></div>
     <div class="grid3"><div><span>區間高</span><b>${fmt(p.H)}</b></div><div><span>區間低</span><b>${fmt(p.L)}</b></div><div><span>&nbsp;</span><b></b></div>
     <div><span>多單掛單價</span><b class="up">${fmt(p.longE)}</b></div><div><span>多單止損</span><b class="dn">${fmt(p.longS)}</b></div><div><span>目標</span><b>${fmt(p.L)}</b></div>
@@ -246,6 +253,10 @@ function steps() {
     if (sc) { out.push(`<span class="t">[${esc(sc.time || "")}]</span> 盤前室開會：<span class="hi">${esc(sc.sessionName || sc.session)}</span>`); out.push(`<span class="t">  </span> 劇本員：${esc((sc.text || "").slice(0, 140))}`); (sc.plans || []).slice(0, 4).forEach(p => out.push(`<span class="t">  </span> <span class="cy">${esc(p.name)}</span>：若 ${esc(p.if)} → ${esc(p.then)}`)); }
     const w = Object.values(G.waiting || {}); out.push(`<span class="t">[${at}]</span> 下單員：目前掛單 ${w.length} 筆`); w.slice(0, 4).forEach(o => out.push(`<span class="t">  </span> ${o.side === "short" ? '<span class="no">空</span>' : '<span class="ok">多</span>'} ${esc(o.base)} @ ${fmt(o.entry)}（損 ${fmt(o.stop)}／利 ${fmt(o.target)}，${o.lev || "—"}x）`));
     out.push(`<span class="t">[${at}]</span> 機器人每 5 分鐘檢查：價格有沒有碰到委託價、止損、止盈，或掛單過期`);
+  } else if (cur === "evb") {
+    out.push(`<span class="t">[${at}]</span> 讀取 BTC、ETH 15 分 K；查事件日曆（FOMC 決議／CPI／非農）`);
+    (G.plan || []).forEach(p => out.push(`<span class="t">  </span> ${esc(p.sym)} 事件 ${tw(p.T)}：P0 ${fmt(p.P0)}，多單停止價 <span class="ok">${fmt(p.up)}</span>、空單停止價 <span class="no">${fmt(p.dn)}</span>${p.building ? "（公布前，會隨最新一根更新）" : `（已公布，看了 ${p.scanned}/8 根還沒碰到）`}`));
+    if (!(G.plan || []).length) out.push(`<span class="t">[${at}]</span> 未來 36 小時內沒有事件，等下一場（不看 EMA50，空頭期也會開單）`);
   } else if (cur === "fib") {
     out.push(`<span class="t">[${at}]</span> 讀取黃金、那指 15 分 K（週末休市不做）`);
     (G.plan || []).forEach(p => out.push(`<span class="t">  </span> ${esc(p.sym)} ${esc(p.session)}：區間 ${fmt(p.L)}～${fmt(p.H)} → 多單掛 <span class="ok">${fmt(p.longE)}</span>、空單掛 <span class="no">${fmt(p.shortE)}</span>`));

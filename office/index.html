@@ -489,7 +489,7 @@ function renderCoins() {
 function agg(closed) { const xs = (closed || []).filter(x => x.amt !== 0 && x.R != null), n = xs.length, w = xs.filter(x => x.R > 0).length, s = xs.reduce((a, x) => a + x.R, 0); let st = 0; for (const x of xs) { if (x.R <= 0) st++; else break; } return {n, win: n ? Math.round(w / n * 100) : null, avg: n ? s / n : null, sum: s, streak: st}; }
 function groups() { const B = BOT || {}; return [
   {name:"波段 A", note:"4h 突破", g:{equity:B.equity, open:B.open, closed:B.closed}},
-  {name:"波段 B", note:"1R 收 1/3", g:B.b}, {name:"日內", note:"08:00 平倉", g:B.intra}, {name:"日內 B", note:"成交額≥5億U", g:B.intra2}, {name:"劇本單", note:"多空都做", g:B.scen, scen:true}]; }
+  {name:"波段 B", note:"1R 收 1/3", g:B.b}, {name:"日內", note:"08:00 平倉", g:B.intra}, {name:"日內 B", note:"成交額≥5億U", g:B.intra2}, {name:"事件括號單", note:"FOMC/CPI/非農 雙向", g:B.evb}, {name:"劇本單", note:"多空都做", g:B.scen, scen:true}]; }
 function renderEngines() {
   $("engines").innerHTML = groups().map(G => { const g = G.g || {}, a = agg(g.closed), eq = g.equity != null ? (g.equity - 1) * 100 : 0, open = (g.open || []).length, wait = G.scen ? Object.keys(g.waiting || {}).length : 0;
     return `<div class="eng"><div class="nm">${esc(G.name)} ${open ? `<span class="pill c">持倉 ${open}</span>` : wait ? `<span class="pill y">掛單 ${wait}</span>` : `<span class="pill">空手</span>`}</div><div class="big ${eq >= 0 ? "up" : "dn"}">${eq >= 0 ? "+" : ""}${eq.toFixed(1)}%</div><div class="row"><span>${a.n} 筆｜勝率</span><b>${a.win == null ? "—" : a.win + "%"}</b></div><div class="row"><span>合計</span><b>${a.n ? rTxt(a.sum) : "—"}</b></div><div class="row"><span>${esc(G.note)}｜連虧</span><b>${a.streak}</b></div></div>`; }).join("");

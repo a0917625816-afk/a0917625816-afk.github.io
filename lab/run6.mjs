@@ -137,6 +137,24 @@ function portfolio(ts0, from, to) {
 }
 const grid = o => Object.entries(o).reduce((acc, [k, vs]) => acc.flatMap(z => vs.map(v => ({ ...z, [k]: v }))), [{}]);
 const F = grid({ liq: [0, 20, 50, 100], age: [0, 90, 180, 365], fund: [null, 0.0001, 0] });
+// 事件括號單（第三十九輪 run39 合格、11/29 上線）：BTC、ETH；事件前一根 15 分K 收盤 ±1×ATR14 雙向停止單、8 根內先碰那邊成交、另一邊停損、+2R 或 16 根平倉
+function bracket6() {
+  const M15 = 9e5, out = [];
+  for (const cn of ["BTC", "ETH"]) {
+    if (!data[cn]) continue; const m = data[cn].m, A = pre[cn].m.a, idx = new Map(); m.forEach((b, i) => idx.set(b.t, i));
+    for (const T of EV6) {
+      const i1 = idx.get(T); if (i1 == null || i1 < 300 || i1 + 60 >= m.length) continue;
+      const P0 = m[i1 - 1].c, w = A[i1 - 1]; if (!(w > 0)) continue; const up = P0 + w, dn = P0 - w; let hit = null;
+      for (let j = i1; j < i1 + 8; j++) { const b = m[j]; const u = b.h >= up, d = b.l <= dn; if (u && d) { hit = "both"; break; } if (u) { hit = { dir: 1, j, e: Math.max(b.o, up) }; break; } if (d) { hit = { dir: -1, j, e: Math.min(b.o, dn) }; break; } }
+      if (!hit || hit === "both") continue;
+      const dir = hit.dir, iE = hit.j, e = hit.e, st = dir > 0 ? dn : up, r = Math.abs(e - st); if (!(r > 0)) continue; const tgt = e + dir * 2 * r; let ex = null;
+      for (let j = iE, nb = 0; j < m.length; j++, nb++) { const b = m[j]; if (dir > 0 ? b.l <= st : b.h >= st) { ex = j === iE ? st : (dir > 0 ? Math.min(b.o, st) : Math.max(b.o, st)); break; } if (dir > 0 ? b.h >= tgt : b.l <= tgt) { ex = tgt; break; } if (nb + 1 >= 16) { ex = b.c; break; } }
+      if (ex == null) continue;
+      out.push({ cn, t: m[iE].t, R: dir * (ex - e) / r - tieredCost(cn, m[iE].t) * e / r });
+    }
+  }
+  return out;
+}
 const STRATS = [
   { key: "A", name: "波段A", kind: "swing", q: {}, x: { tp: 0, f: 0, be: false }, f: {} },
   { key: "B", name: "波段B（1R先平1/3＋保本）", kind: "swing", q: {}, x: { tp: 1, f: 0.33, be: true }, f: {} },
@@ -145,6 +163,7 @@ const STRATS = [
   { key: "I2", name: "日內B（同日內，成交額≥5億U）", kind: "intra", q: { vol: 1.5, cs: 0.6 }, x: { tp: 0, f: 0, be: false }, f: { liq: 500 } },
   { key: "I3", name: "日內C（日內B＋重大事件前後4h不開單）", kind: "intra", q: { vol: 1.5, cs: 0.6 }, x: { tp: 0, f: 0, be: false }, f: { liq: 500, ev: true } },
   { key: "I4", name: "日內D（日內＋BTC趨勢上不開單）", kind: "intra", q: { vol: 1.5, cs: 0.6 }, x: { tp: 0, f: 0, be: false }, f: { liq: 100, trend: true } },
+  { key: "EB", name: "事件括號單（BTC＋ETH，事件前一根收盤 ±1×ATR 雙向停止單）", kind: "event", q: {}, x: {}, f: {}, gen: bracket6 },
 ];
 const SIMS = +(process.env.SIMS || 1000);
 let seed = 12345; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -172,7 +191,7 @@ const OUT = { created: new Date().toISOString(), sims: SIMS, coins: coins.length
 const L = ["# 策略實驗室 第六輪：蒙地卡羅 " + SIMS + " 次＋各幣穩定度", "", `產生時間：${OUT.created}；幣種 ${coins.length}；樣本內 ${OUT.period[0]}～${OUT.period[1]}，樣本外 ${OUT.period[1]}～${OUT.period[2]}`, "",
   "成本：分級成本模型（≥20 億U 0.14%、5～20 億 0.25%、1～5 億 0.40%、<1 億 0.70%）。方法：①把每個幣在樣本內的交易重抽 " + SIMS + " 次，算「賺錢機率」與「最差 5% 情況的平均R」；②只用樣本內挑出最穩的幣，再看它們在樣本外（挑幣時沒看過的資料）是不是真的比較好——不是的話就代表只是運氣，不採用。③把全部交易重抽 " + SIMS + " 次，看正常會遇到多大的回撤和連虧。", ""];
 for (const S of STRATS) {
-  const tr = coins.flatMap(cn => trades(cn, S.kind, S.q, S.x, S.f));
+  const tr = S.gen ? S.gen() : coins.flatMap(cn => trades(cn, S.kind, S.q, S.x, S.f));
   const IS = tr.filter(x => x.t < cut), OOS = tr.filter(x => x.t >= cut);
   const MIN = S.kind === "intra" ? 15 : 6;
   const rows = [];

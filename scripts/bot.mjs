@@ -427,6 +427,68 @@ try {
   const keys = [...new Set(real.map(x => (x.pattern || "P0") + "|" + x.side))];
   SC.stats.byPattern = Object.fromEntries(keys.map(k => { const [pt, sd] = k.split("|"); const xs = real.filter(x => (x.pattern || "P0") === pt && x.side === sd).sort((a, b) => a.tx - b.tx), h = Math.floor(xs.length / 2); return [k, { pattern: pt, side: sd, ...agg(xs), early: agg(xs.slice(0, h)), late: agg(xs.slice(h)) }]; }));
 } catch (e) { console.log("劇本單略過（錯誤）", e.message); }
+// ===== 7.5) 事件括號單（第三十九輪 run39 合格、11/29 上線；bot.json 的 evb）=====
+// 規則（C24，會前寫死）：BTC、ETH 各自；FOMC 決議／CPI／非農公布前一根 15 分K 收盤 P0、ATR14（15 分K）；
+//   公布那根起 8 根（2 小時）內，先碰到 P0＋1×ATR 做多、先碰到 P0−1×ATR 做空（停止價或該根開盤較差者成交）；同一根兩邊都碰到＝放棄；
+//   停損＝另一邊（1R＝2×ATR）；出場＝先到 +2R，或成交後 16 根（4 小時）收盤平倉；每場事件每個幣最多 1 筆；同時最多 2 張；每筆風險 1%。
+// 回測（run39，30 個月、分級成本 0.14%）：BTC＋ETH 合計 101 筆、勝率 63.4%、平均 +0.696R、回撤 7.5%（樣本內 66.2%／+0.766R、樣本外 36 筆 58.3%／+0.569R）；
+//   鄰近 8 組 8/8 合格、成本 ×2 仍 +0.491R、停損滑價 0.3% 仍 +0.565R、28 個月中 21 個月為正、隨機方向對照 −0.573R。
+//   BTC 單獨 51 筆 +0.619R、ETH 單獨 50 筆 +0.775R（各自樣本外 18 筆＝判不了，合計版過關）。停損不能內縮（×0.75 樣本外轉負）。
+try {
+  const EB = st.evb = Object.assign({ equity: 1, open: [], closed: [], done: {}, created: now }, st.evb || {});
+  const EBS = ["BTC", "ETH"], EBK = 1, EBR = 2, EBH = 16, EBW = 8, EBMAX = 2, EBCOST = 0.0014;
+  const plan = [], cache = {};
+  const k15 = async b => { if (cache[b]) return cache[b]; const c = (await kl(b, "15m", 400)).filter(x => x.t + M15 <= now); await sleep(80); cache[b] = c; return c; };
+  // 管理持倉
+  for (const p of [...EB.open]) {
+    let c; try { c = await k15(p.base); } catch (e) { continue; }
+    const d = p.dir;
+    for (const b of c) {
+      if (b.t <= p.lastBar) continue;
+      p.lastBar = b.t; p.cur = b.c; p.curR = +(d * (b.c - p.e) / p.r).toFixed(2);
+      let x = null, why = "";
+      if (d > 0 ? b.l <= p.stop : b.h >= p.stop) { x = d > 0 ? Math.min(b.o, p.stop) : Math.max(b.o, p.stop); why = "停損（括號另一邊）"; }
+      else if (d > 0 ? b.h >= p.target : b.l <= p.target) { x = p.target; why = "停利（+2R）"; }
+      else if (b.t + M15 >= p.endT) { x = b.c; why = "4 小時到期平倉"; }
+      if (x != null) { const R = d * (x - p.e) / p.r - EBCOST * p.e / p.r; EB.equity += p.amt * R; EB.closed.unshift({ ...p, x, R: +R.toFixed(3), why, tx: b.t + M15 }); EB.open = EB.open.filter(q => q !== p); break; }
+    }
+  }
+  // 新事件：最近 2 天到未來 1 天的事件
+  for (const T of EV_T) {
+    if (T < now - 2 * D1 || T > now + D1) continue;
+    if (T < EB.created) continue; // 上線前的事件不回補
+    for (const b of EBS) {
+      const id = `${b}|${T}`; if (EB.done[id] || EB.open.some(p => p.id === id)) continue;
+      let c; try { c = await k15(b); } catch (e) { continue; }
+      if (c.length < 40) continue;
+      const a = atr(c, 14);
+      if (T > now || !c.find(x => x.t === T)) { // 公布前（或公布那根還沒收盤）：先算目前的括號給人看
+        const i0 = c.length - 1, P0 = c[i0].c, w = EBK * a[i0];
+        if (T - now < 36 * 36e5 && w > 0) plan.push({ sym: b, T, P0, up: +(P0 + w).toPrecision(7), dn: +(P0 - w).toPrecision(7), atr: +w.toPrecision(6), building: true });
+        continue;
+      }
+      const i1 = c.findIndex(x => x.t === T); if (i1 < 20) { EB.done[id] = 1; continue; }
+      const P0 = c[i1 - 1].c, w = EBK * a[i1 - 1]; if (!(w > 0)) { EB.done[id] = 1; continue; }
+      const up = P0 + w, dn = P0 - w; let hit = null, scanned = 0;
+      for (let j = i1; j < Math.min(c.length, i1 + EBW); j++) { const x = c[j]; scanned++; const u = x.h >= up, dd = x.l <= dn; if (u && dd) { hit = "both"; break; } if (u) { hit = { dir: 1, j, e: Math.max(x.o, up) }; break; } if (dd) { hit = { dir: -1, j, e: Math.min(x.o, dn) }; break; } }
+      if (hit === "both") { EB.done[id] = 1; EB.closed.unshift({ id, base: b, side: "both", e: P0, x: null, R: 0, why: "同一根兩邊都碰到，放棄", t: T, tx: now, amt: 0, up, dn }); continue; }
+      if (!hit) { if (scanned >= EBW) { EB.done[id] = 1; EB.closed.unshift({ id, base: b, side: "none", e: P0, x: null, R: 0, why: "2 小時內沒碰到括號，不進場", t: T, tx: now, amt: 0, up, dn }); } else plan.push({ sym: b, T, P0, up: +up.toPrecision(7), dn: +dn.toPrecision(7), atr: +w.toPrecision(6), armed: true, scanned }); continue; }
+      if (EB.open.length >= EBMAX) { EB.done[id] = 1; continue; }
+      const dir = hit.dir, e = hit.e, stop = dir > 0 ? dn : up, r = Math.abs(e - stop); if (!(r > 0)) { EB.done[id] = 1; continue; }
+      const eb = c[hit.j];
+      const p = { id, base: b, dir, side: dir > 0 ? "long" : "short", e, r, stop, target: e + dir * EBR * r, P0, up, dn, evT: T, t: eb.t + M15, lastBar: eb.t, endT: eb.t + EBH * M15, amt: EB.equity * RISK, cur: eb.c, curR: +(dir * (eb.c - e) / r).toFixed(2) };
+      EB.done[id] = 1; EB.open.push(p);
+      // 成交當根就碰到另一邊＝停損（保守）
+      if (dir > 0 ? eb.l <= stop : eb.h >= stop) { const R = dir * (stop - e) / r - EBCOST * e / r; EB.equity += p.amt * R; EB.closed.unshift({ ...p, x: stop, R: +R.toFixed(3), why: "停損（成交當根碰到另一邊）", tx: eb.t + M15 }); EB.open = EB.open.filter(q => q !== p); }
+      else if (dir > 0 ? eb.h >= p.target : eb.l <= p.target) { const R = dir * (p.target - e) / r - EBCOST * e / r; EB.equity += p.amt * R; EB.closed.unshift({ ...p, x: p.target, R: +R.toFixed(3), why: "停利（+2R，成交當根）", tx: eb.t + M15 }); EB.open = EB.open.filter(q => q !== p); }
+    }
+  }
+  for (const k of Object.keys(EB.done)) if (+k.split("|")[1] < now - 7 * D1) delete EB.done[k];
+  EB.plan = plan.sort((a, b) => a.T - b.T); EB.closed = EB.closed.slice(0, 300);
+  const ag = xs => { const w = xs.filter(x => x.R > 0).length; return { n: xs.length, win: xs.length ? Math.round(w / xs.length * 100) : 0, sumR: +xs.reduce((q, x) => q + x.R, 0).toFixed(2), avgR: xs.length ? +(xs.reduce((q, x) => q + x.R, 0) / xs.length).toFixed(3) : 0 }; };
+  const real = EB.closed.filter(x => x.amt);
+  EB.stats = { ...ag(real), ret: +((EB.equity - 1) * 100).toFixed(1), skipped: EB.closed.length - real.length, bySym: Object.fromEntries(EBS.map(k => [k, ag(real.filter(x => x.base === k))])), bySide: { long: ag(real.filter(x => x.side === "long")), short: ag(real.filter(x => x.side === "short")) } };
+} catch (e) { console.log("事件括號單略過（錯誤）", e.message); }
 // ===== 8) 斐波下單員（11/01 使用者影片招數：黃金、那指；實驗性虛擬單）=====
 // 每天東京（台灣 08:00）、倫敦（台灣 15:00/16:00）、紐約（台灣 21:30/22:30）開盤：
 //   區間＝開盤前 2 小時（8 根 15 分K）的高低點；開盤後 4 小時內第一次跌破低點→在「低點 − 0.5×區間」掛多單，
