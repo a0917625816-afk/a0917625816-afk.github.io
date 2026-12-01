@@ -11,6 +11,7 @@ on:
       - '.github/workflows/bot.yml'
 permissions:
   contents: write
+  actions: write
 concurrency:
   group: bot
   cancel-in-progress: false
@@ -40,3 +41,9 @@ jobs:
             [ $NEXT -ge $END ] && break
             sleep $(( NEXT - NOW ))
           done
+      # 12/01 CEO：排程 11/30–12/01 兩度漏跑（各停 7–8 小時、劇本單掛單登記延誤），所以工作結束時自己叫起下一個；排程仍保留當備援。
+      - name: 接力叫起下一個
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run bot.yml --ref main || echo "接力失敗，等排程"
