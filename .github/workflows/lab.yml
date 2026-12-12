@@ -53,6 +53,7 @@ on:
       - 'lab/run49.mjs'
       - 'lab/run50.mjs'
       - 'lab/run51.mjs'
+      - 'lab/run52.mjs'
       - '.github/workflows/lab.yml'
 permissions:
   contents: write
@@ -69,13 +70,13 @@ jobs:
         with:
           node-version: '20'
       - name: 回測
-        run: set -o pipefail; node --max-old-space-size=6000 lab/run51.mjs 2>&1 | tee lab/log51.txt
+        run: set -o pipefail; node --max-old-space-size=6000 lab/run52.mjs 2>&1 | tee lab/log52.txt
       - name: 存檔
         if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f lab/log51.txt; git add lab/results51.json lab/report51.md lab/data/fo-daily.json lab/data/basis-daily.json 2>/dev/null || true
+          git add -f lab/log52.txt; git add lab/results52.json lab/report52.md lab/data/fo-daily.json lab/data/event-oi.json 2>/dev/null || true
           if git diff --cached --quiet; then exit 0; fi
           git commit -m "策略實驗室結果 $(TZ=Asia/Taipei date '+%m-%d %H:%M')"
           for i in 1 2 3; do git pull --rebase origin main && git push && break; sleep 5; done
