@@ -615,6 +615,38 @@ try {
 } catch (e) { console.log("黃金那指資料略過（錯誤）", e.message); }
 st.market = { btcUp, btc: bD[bI].c, btcE50: +bE[bI].toFixed(1), top: [...top], state: btcPanic ? "恐慌" : btcTrendUp ? "趨勢上" : bD[bI].c < bE[bI] * 0.97 ? "趨勢下" : "盤整" };
 st.watch = watch.filter(w => w.top && w.ema200).sort((a, b) => a.dist - b.dist).slice(0, 12);
+// 12) 千元帳戶（12/13 董事長任務）：1,000 美元虛擬帳戶，跟單「千元帳戶經理」在 intel.json acct1k.follow 指定的部門。
+// 每筆跟單照「帳戶目前餘額 × 風險%」下注；R 已含手續費（各部門自己扣過）。兩段掛同組合併成一筆。只跟「開始跟之後才開倉」的單，不補算過去。
+try {
+  let cfg = {}; try { cfg = JSON.parse(await fs.readFile("intel.json", "utf8")).acct1k || {}; } catch (e) {}
+  const AK = st.acct1k = Object.assign({ startUsd: 1000, usd: 1000, created: now, trades: [], curve: [], seen: {}, since: {} }, st.acct1k || {});
+  const DEP = { A: st, b: st.b, am: st.am, intra: st.intra, intra2: st.intra2, intra3: st.intra3, intra4: st.intra4, evb: st.evb, scen: st.scen, fib: st.fib, gnSwing: st.gnSwing };
+  const follow = (cfg.follow || []).filter(k => DEP[k]); const risk = Math.min(0.03, Math.max(0.0025, +cfg.riskPct || 0.01));
+  for (const k of follow) if (!AK.since[k]) AK.since[k] = now; // 開始跟的時間
+  for (const k of Object.keys(AK.since)) if (!follow.includes(k)) delete AK.since[k];
+  AK.follow = follow; AK.riskPct = risk; AK.reason = cfg.reason || ""; AK.updatedCfg = cfg.date || null;
+  const newT = [];
+  for (const k of follow) {
+    const G = DEP[k]; const groups = new Map();
+    for (const x of (G.closed || [])) {
+      if (x.R == null || x.amt === 0 || /過期|拒單/.test(x.why || "")) continue;
+      if ((x.t || 0) < AK.since[k]) continue; // 開始跟之前就開的倉不算
+      const id = k + ":" + (x.group || x.id || (x.base || x.sym) + "-" + x.t);
+      if (AK.seen[id]) continue;
+      const g = groups.get(id); if (g) { g.R += +x.R; g.tx = Math.max(g.tx, x.tx || 0); } else groups.set(id, { id, dept: k, base: x.base || x.sym, side: x.side || "long", R: +x.R, t: x.t, tx: x.tx || now, why: x.why });
+    }
+    for (const g of groups.values()) newT.push(g);
+  }
+  newT.sort((a, b) => a.tx - b.tx);
+  for (const g of newT) { const bet = AK.usd * risk, pnl = bet * g.R; AK.usd = +(AK.usd + pnl).toFixed(2); AK.seen[g.id] = 1; AK.trades.unshift({ ...g, R: +g.R.toFixed(3), bet: +bet.toFixed(2), pnl: +pnl.toFixed(2), bal: AK.usd }); }
+  AK.trades = AK.trades.slice(0, 300);
+  AK.open = follow.flatMap(k => (DEP[k].open || []).filter(p => (p.t || 0) >= AK.since[k]).map(p => ({ dept: k, base: p.base || p.sym, side: p.side || "long", e: p.e, stop: p.stop, target: p.target, t: p.t, curR: p.curR ?? null, riskUsd: +(AK.usd * risk * (p.riskMul || 1)).toFixed(2) })));
+  const day = new Date(now + 8 * 36e5).toISOString().slice(0, 10);
+  if (!AK.curve.length || AK.curve.at(-1).d !== day) AK.curve.push({ d: day, usd: AK.usd }); else AK.curve.at(-1).usd = AK.usd;
+  AK.curve = AK.curve.slice(-400);
+  const n = AK.trades.length, w = AK.trades.filter(x => x.pnl > 0).length; let pk = AK.startUsd, dd = 0; for (const c of AK.curve) { pk = Math.max(pk, c.usd); dd = Math.max(dd, (pk - c.usd) / pk); }
+  AK.stats = { n, win: n ? Math.round(w / n * 100) : 0, ret: +((AK.usd / AK.startUsd - 1) * 100).toFixed(2), maxDD: +(dd * 100).toFixed(1) };
+} catch (e) { console.log("千元帳戶略過", e.message); }
 st.updated = new Date().toISOString();
 await fs.writeFile(FILE, JSON.stringify(st));
 console.log(JSON.stringify({ market: st.market, open: st.open.map(p => p.base), stats: st.stats, watch: st.watch.map(w => w.base + " " + w.dist + "%") }, null, 1));

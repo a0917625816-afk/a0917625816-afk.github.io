@@ -113,6 +113,7 @@ const tw = t => t ? new Date(t).toLocaleString("zh-TW", { timeZone: "Asia/Taipei
 const hm = t => new Date(t).toLocaleTimeString("zh-TW", { timeZone: "Asia/Taipei", hour12: false, hour: "2-digit", minute: "2-digit" });
 const ACC = 10000, MMR = 0.005;
 const DEPTS = [
+  { key: "acct1k", name: "💵 千元帳戶", get: B => B.acct1k ? { ...B.acct1k, open: B.acct1k.open || [], closed: B.acct1k.trades || [] } : { open: [], closed: [] }, rules: "12/13 董事長任務：1,000 美元虛擬帳戶，唯一目標是把本金做大。由「千元帳戶經理」每天挑出目前最值得跟的部門（回測合格、實單沒走壞），帳戶照餘額 × 風險% 跟單；經理同時上網找全球公開策略，送研究室回測，合格的才放進來跟。全部是虛擬單。" },
   { key: "A", name: "波段 A", get: B => B, rules: "4 小時 K 突破 55 根新高才做多，且要：BTC 日線在 EMA50 之上、該幣 20 天漲幅前 10 名、4h 在 EMA200 之上。停損 2 倍 ATR，跌破前 27 根低點出場。" },
   { key: "b", name: "波段 B", get: B => B.b, rules: "進場同波段 A；漲到 1R 先平 1/3，剩下停損移到成本。" },
   { key: "am", name: "波段 A-M", get: B => B.am, rules: "規則同波段 A，但進場時刻落在「週一 00:00 UTC 起 24 小時」內不開新單（出場不變）。第二十七輪回測合格：勝率 23→25%、平均R +0.36→+0.43、回撤變小；屬「事後假設」，11/18 起新增並列比較，不動波段 A。" },
@@ -200,7 +201,7 @@ function histRows(G) {
     return `<tr><td><b>${esc(t.sym)}</b></td><td><span class="tag ${t.side}">${t.dir > 0 ? "多" : "空"}</span></td><td>${tw(t.t)}</td><td>${tw(t.tx)}</td><td>${fmt(t.e)}</td><td>${fmt(t.x)}</td><td>${esc(t.why)}${t0.tm && t0.tm.pFill != null ? `<br><small>時光機：成交 ${t0.tm.pFill}%・止盈 ${t0.tm.pTarget}%・止損 ${t0.tm.pStop}%</small>` : ""}</td><td class="${t.R > 0 ? "up" : t.R < 0 ? "dn" : ""}"><b>${t.R > 0 ? "+" : ""}${(+t.R).toFixed(2)}R</b><br><small>${usdv >= 0 ? "+" : ""}${usd(usdv)}</small></td></tr>`; }).join("")}</tbody></table></div>`;
 }
 function board() {
-  const rows = DEPTS.map(d => { const G = d.get(BOT) || {}, C0 = (G.closed || []).filter(t => t.R != null && t.amt !== 0 && t.why !== "未成交過期" && t.why !== "拒單"), gm = new Map(), C = []; C0.forEach(t => { if (!t.group) return C.push(t); const g = gm.get(t.group); if (g) g.R = +g.R + +t.R; else { const y = { ...t }; gm.set(t.group, y); C.push(y); } });
+  const rows = DEPTS.filter(d => d.key !== "acct1k").map(d => { const G = d.get(BOT) || {}, C0 = (G.closed || []).filter(t => t.R != null && t.amt !== 0 && t.why !== "未成交過期" && t.why !== "拒單"), gm = new Map(), C = []; C0.forEach(t => { if (!t.group) return C.push(t); const g = gm.get(t.group); if (g) g.R = +g.R + +t.R; else { const y = { ...t }; gm.set(t.group, y); C.push(y); } });
     const n = C.length, w = C.filter(t => t.R > 0).length, sum = C.reduce((a, t) => a + +t.R, 0);
     let eq = 0, pk = 0, dd = 0, streak = 0, ms = 0; [...C].reverse().forEach(t => { eq += +t.R; pk = Math.max(pk, eq); dd = Math.max(dd, pk - eq); streak = t.R < 0 ? streak + 1 : 0; ms = Math.max(ms, streak); });
     const half = Math.floor(n / 2), late = C.slice(0, half), early = C.slice(half), avg = a => a.length ? a.reduce((x, t) => x + +t.R, 0) / a.length : 0;
@@ -213,6 +214,7 @@ function render() {
   board();
   $("tabs").innerHTML = DEPTS.map(d => { const G = d.get(BOT) || {}; const n = (G.open || []).length + Object.keys(G.waiting || {}).length; return `<button type="button" data-k="${d.key}" aria-pressed="${d.key === cur}">${d.name}<span class="dot ${n ? "on" : ""}"></span></button>`; }).join("");
   const D = DEPTS.find(d => d.key === cur) || DEPTS[0], G = D.get(BOT) || { open: [], closed: [], stats: {} }, st = G.stats || {};
+  if (D.key === "acct1k") return renderAK(D, G);
   const RP = REPLAY && REPLAY.dept === cur ? REPLAY : null;
   const eq = RP ? RP.eq : equityOf(G), ret = (eq / ACC - 1) * 100;
   const openRaw = RP ? (RP.pos ? [RP.pos] : []) : (G.open || []);
@@ -227,6 +229,23 @@ function render() {
   $("body").innerHTML = sub === "pos" ? (opens.length ? `<div class="list">${openRaw.map(p => posCard(p, G)).join("")}</div>` : `<div class="empty">目前沒有持倉。看右上「執行過程」可以知道機器人為什麼還沒進場。</div>`)
     : sub === "ord" ? (cur === "scen" ? tmCal(G) : "") + (ords.length ? `<div class="list">${ords.map(o => orderCard(o, cur)).join("")}</div>` : `<div class="empty">${cur === "scen" || cur === "fib" ? "目前沒有掛單" : "這個部門是收盤確認後直接市價進場，不掛單"}</div>`)
     : histRows(G);
+}
+function renderAK(D, A) {
+  const nm = { A: "波段 A", b: "波段 B", am: "波段 A-M", intra: "日內", intra2: "日內 B", intra3: "日內 C", intra4: "日內 D", evb: "事件括號單", scen: "劇本單", fib: "斐波", gnSwing: "黃金波段" };
+  const usdv = A.usd ?? 1000, base = A.startUsd || 1000, ret = (usdv / base - 1) * 100, st = A.stats || {};
+  $("gName").textContent = D.name;
+  $("gChg").innerHTML = `<span class="${ret >= 0 ? "up" : "dn"}">${ret >= 0 ? "+" : ""}${ret.toFixed(2)}%</span>`;
+  $("acct").innerHTML = `<dt>帳戶餘額</dt><dd>${usd(usdv)} USD</dd><dt>本金</dt><dd>${usd(base)} USD</dd><dt>每筆風險</dt><dd>${((A.riskPct || 0.01) * 100).toFixed(1)}%（約 ${usd(usdv * (A.riskPct || 0.01))} USD）</dd><dt>已結束</dt><dd>${st.n || 0} 筆・勝率 ${st.n ? st.win + "%" : "—"}・最大回落 ${st.maxDD ?? 0}%</dd>`;
+  $("rules").textContent = D.rules + `　目前跟單：${(A.follow || []).map(k => nm[k] || k).join("、") || "（無）"}。${A.reason ? "理由：" + A.reason : ""}`;
+  const C = A.curve || [], mx = Math.max(base, ...C.map(c => c.usd)), mn = Math.min(base, ...C.map(c => c.usd)), W = 600, Hh = 120;
+  const pts = C.map((c, i) => `${C.length > 1 ? (i / (C.length - 1) * W).toFixed(1) : W / 2},${(Hh - (c.usd - mn) / ((mx - mn) || 1) * (Hh - 10) - 5).toFixed(1)}`).join(" ");
+  const yb = (Hh - (base - mn) / ((mx - mn) || 1) * (Hh - 10) - 5).toFixed(1);
+  const curve = `<div class="okline">餘額走勢（每天一點，虛線＝本金 1,000）</div><svg viewBox="0 0 ${W} ${Hh}" width="100%" height="${Hh}" role="img" aria-label="千元帳戶餘額走勢"><line x1="0" x2="${W}" y1="${yb}" y2="${yb}" stroke="currentColor" stroke-dasharray="4 4" opacity=".4"/>${C.length > 1 ? `<polyline points="${pts}" fill="none" stroke="${ret >= 0 ? "#16a34a" : "#dc2626"}" stroke-width="2"/>` : `<circle cx="${W / 2}" cy="${yb}" r="4" fill="currentColor"/>`}</svg>`;
+  const O = A.open || [], T = A.trades || [];
+  $("sub").innerHTML = [["pos", `持倉 (${O.length})`], ["his", `歷史 (${T.length})`]].map(([k, l]) => `<button type="button" data-s="${k}" aria-pressed="${k === sub || (k === "pos" && sub === "ord")}">${l}</button>`).join("");
+  const posH = O.length ? `<div class="list">${O.map(p => `<div class="card"><b>${esc(p.base)}</b> <span class="tag ${p.side}">${p.side === "short" ? "空" : "多"}</span> <span class="tag">${esc(nm[p.dept] || p.dept)}</span><div class="okline">進場 ${fmt(p.e)}・停損 ${fmt(p.stop)}${p.target ? "・停利 " + fmt(p.target) : ""}・這筆最多賠約 ${usd(p.riskUsd)} USD${p.curR != null ? `・目前 ${p.curR > 0 ? "+" : ""}${p.curR}R` : ""}</div></div>`).join("")}</div>` : `<div class="empty">目前沒有跟單中的持倉。跟的部門沒訊號時，帳戶就空手等待——空手也是保住本金。</div>`;
+  const hisH = T.length ? `<div class="tw"><table class="hist"><thead><tr><th>平倉</th><th>部門</th><th>幣</th><th>方向</th><th>原因</th><th>R</th><th>盈虧</th><th>餘額</th></tr></thead><tbody>${T.map(t => `<tr><td>${tw(t.tx)}</td><td>${esc(nm[t.dept] || t.dept)}</td><td><b>${esc(t.base || "")}</b></td><td>${t.side === "short" ? "空" : "多"}</td><td>${esc(t.why || "")}</td><td class="${t.R > 0 ? "up" : t.R < 0 ? "dn" : ""}">${t.R > 0 ? "+" : ""}${(+t.R).toFixed(2)}R</td><td class="${t.pnl > 0 ? "up" : t.pnl < 0 ? "dn" : ""}"><b>${t.pnl > 0 ? "+" : ""}${usd(t.pnl)}</b></td><td>${usd(t.bal)}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">還沒有結束的跟單。</div>`;
+  $("body").innerHTML = curve + (sub === "his" ? hisH : posH);
 }
 // ===== 執行過程：把機器人這一輪的判斷一步一步播出來 =====
 function steps() {
