@@ -625,6 +625,10 @@ try {
   for (const k of follow) if (!AK.since[k]) AK.since[k] = now; // 開始跟的時間
   for (const k of Object.keys(AK.since)) if (!follow.includes(k)) delete AK.since[k];
   AK.follow = follow; AK.riskPct = risk; AK.reason = cfg.reason || ""; AK.updatedCfg = cfg.date || null;
+  // 12/24 修正（千元帳戶經理 12/23 發現）：同組兩段掛（A1／A2）先結束的一張入帳後，整組被標成已看過，後成交的第二張漏記。
+  // 改成「每張」各自記 seen（seenLeg），同組同一輪一起結束的仍合併成一筆；舊的整組 seen 只用來判斷「該組在入帳時間之前結束的張」已入帳。
+  AK.seenLeg = AK.seenLeg || {};
+  const booked = new Map(); for (const tr of AK.trades) if (tr.id && !booked.has(tr.id)) booked.set(tr.id, tr.tx || 0);
   const newT = [];
   for (const k of follow) {
     const G = DEP[k]; const groups = new Map();
@@ -632,13 +636,15 @@ try {
       if (x.R == null || x.amt === 0 || /過期|拒單/.test(x.why || "")) continue;
       if ((x.t || 0) < AK.since[k]) continue; // 開始跟之前就開的倉不算
       const id = k + ":" + (x.group || x.id || (x.base || x.sym) + "-" + x.t);
-      if (AK.seen[id]) continue;
-      const g = groups.get(id); if (g) { g.R += +x.R; g.tx = Math.max(g.tx, x.tx || 0); } else groups.set(id, { id, dept: k, base: x.base || x.sym, side: x.side || "long", R: +x.R, t: x.t, tx: x.tx || now, why: x.why });
+      const leg = k + ":" + (x.id || (x.base || x.sym) + "-" + x.t);
+      if (AK.seenLeg[leg]) continue;
+      if (AK.seen[id] && (x.tx || 0) <= (booked.get(id) || 0)) { AK.seenLeg[leg] = 1; continue; } // 舊格式：入帳時間之前結束的張視為已記
+      const g = groups.get(id); if (g) { g.R += +x.R; g.tx = Math.max(g.tx, x.tx || 0); g.legs.push(leg); } else groups.set(id, { id, dept: k, base: x.base || x.sym, side: x.side || "long", R: +x.R, t: x.t, tx: x.tx || now, why: x.why, legs: [leg] });
     }
     for (const g of groups.values()) newT.push(g);
   }
   newT.sort((a, b) => a.tx - b.tx);
-  for (const g of newT) { const bet = AK.usd * risk, pnl = bet * g.R; AK.usd = +(AK.usd + pnl).toFixed(2); AK.seen[g.id] = 1; AK.trades.unshift({ ...g, R: +g.R.toFixed(3), bet: +bet.toFixed(2), pnl: +pnl.toFixed(2), bal: AK.usd }); }
+  for (const g of newT) { const bet = AK.usd * risk, pnl = bet * g.R; AK.usd = +(AK.usd + pnl).toFixed(2); AK.seen[g.id] = 1; for (const l of g.legs) AK.seenLeg[l] = 1; const { legs, ...rec } = g; AK.trades.unshift({ ...rec, R: +g.R.toFixed(3), bet: +bet.toFixed(2), pnl: +pnl.toFixed(2), bal: AK.usd }); }
   AK.trades = AK.trades.slice(0, 300);
   AK.open = follow.flatMap(k => (DEP[k].open || []).filter(p => (p.t || 0) >= AK.since[k]).map(p => ({ dept: k, base: p.base || p.sym, side: p.side || "long", e: p.e, stop: p.stop, target: p.target, t: p.t, curR: p.curR ?? null, riskUsd: +(AK.usd * risk * (p.riskMul || 1)).toFixed(2) })));
   const day = new Date(now + 8 * 36e5).toISOString().slice(0, 10);
