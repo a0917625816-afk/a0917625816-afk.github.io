@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>群星・插針獵人辦公室</title>
+<meta name="description" content="1 萬美元虛擬帳戶：比特幣長短單與小幣插針，斐波那契＋SNR，CEO 裁決與多空辯論。全部是虛擬單。">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#060914;--panel:#0d1428cc;--panel2:#111a33;--line:#24345c;--txt:#e8eefc;--mut:#8e9cc0;--gold:#f5c56b;--cy:#3ee0ff;--mg:#ff4fd8;--up:#2fe39a;--dn:#ff5a6a;--r:16px}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--txt);font-family:"Noto Sans TC",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+body{overflow-x:hidden}
+a{color:var(--cy)}
+#stage{position:relative;height:62vh;min-height:380px;max-height:760px;overflow:hidden;background:radial-gradient(ellipse at 50% 20%,#1b2350 0%,#070a17 70%)}
+#stage canvas{display:block;width:100%;height:100%;touch-action:pan-y}
+.hud{position:absolute;left:0;right:0;top:0;padding:14px 16px;display:flex;justify-content:space-between;gap:12px;align-items:flex-start;pointer-events:none;background:linear-gradient(#060914ee,#06091400)}
+.brand{font-weight:900;font-size:clamp(17px,2.6vw,26px);letter-spacing:.06em;background:linear-gradient(90deg,var(--gold),#fff3cf 40%,var(--cy));-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:0 0 30px #f5c56b33}
+.brand small{display:block;font-size:12px;font-weight:500;color:var(--mut);-webkit-text-fill-color:var(--mut);letter-spacing:.02em;margin-top:2px}
+.kpi{text-align:right}.kpi b{display:block;font-size:clamp(20px,3.4vw,34px);font-weight:900;color:var(--gold);text-shadow:0 0 18px #f5c56b66}
+.kpi span{font-size:13px;color:var(--mut)}
+.hint{position:absolute;left:16px;bottom:12px;font-size:12px;color:var(--mut);pointer-events:none;background:#060914aa;padding:4px 10px;border-radius:99px}
+#tip{position:absolute;right:16px;bottom:12px;max-width:min(360px,calc(100% - 32px));background:var(--panel);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:14px;line-height:1.6;display:none}
+#tip h4{margin:0 0 4px;font-size:15px;color:var(--gold)}
+main{max-width:1180px;margin:0 auto;padding:18px 16px 60px}
+h2{font-size:19px;margin:28px 0 12px;display:flex;align-items:center;gap:8px}
+h2 .tag{font-size:12px;font-weight:500;color:var(--mut)}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}@media (max-width:1100px){.grid{grid-template-columns:repeat(2,1fr)}}@media (max-width:560px){.grid{grid-template-columns:1fr}}
+.card{background:linear-gradient(160deg,#121c3a,#0b1124);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;position:relative;overflow:hidden}
+.card::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(120deg,#ffffff0d,transparent 40%)}
+.card .nm{font-size:14px;color:var(--mut)}.card .bal{font-size:26px;font-weight:900;margin:2px 0}
+.card .row{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);margin-top:4px}
+.card .row b{color:var(--txt);font-weight:500}
+.up{color:var(--up)!important}.dn{color:var(--dn)!important}
+.pill{display:inline-block;font-size:12px;padding:2px 9px;border-radius:99px;border:1px solid var(--line);color:var(--mut);margin:2px 4px 2px 0}
+.pill.on{border-color:var(--gold);color:var(--gold)}.pill.warn{border-color:var(--dn);color:var(--dn)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.tabs button{font:inherit;font-size:14px;background:var(--panel2);color:var(--mut);border:1px solid var(--line);border-radius:99px;padding:7px 14px;cursor:pointer;min-height:38px}
+.tabs button[aria-pressed=true]{background:linear-gradient(90deg,#f5c56b,#ffde9a);color:#1b1404;border-color:transparent;font-weight:700}
+.sim{background:#0a1022;border:1px solid var(--line);border-radius:var(--r);padding:14px}
+.simtop{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:12px}
+.simtop div{background:#0f1730;border-radius:12px;padding:10px 12px}.simtop span{font-size:12px;color:var(--mut)}.simtop b{display:block;font-size:18px}
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:12px;border:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:13px}
+th,td{padding:9px 10px;text-align:left;border-bottom:1px solid #1a2647;white-space:nowrap}
+th{background:#101a36;color:var(--mut);font-weight:500;position:sticky;top:0}
+.empty{padding:22px;text-align:center;color:var(--mut);font-size:14px}
+.tp{display:inline-flex;gap:3px}.tp i{width:16px;height:6px;border-radius:3px;background:#24345c}.tp i.on{background:var(--up)}
+.deb{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.side{border-radius:var(--r);padding:14px 16px;border:1px solid}.side.bull{border-color:#2fe39a55;background:linear-gradient(160deg,#0f2a22,#0a1424)}.side.bear{border-color:#ff5a6a55;background:linear-gradient(160deg,#2a1018,#0a1424)}
+.side h3{margin:0 0 8px;font-size:16px}.side ol{margin:0;padding-left:20px;line-height:1.7;font-size:14px}
+.ceo{border:1px solid #f5c56b66;background:linear-gradient(160deg,#2a2210,#0b1124);border-radius:var(--r);padding:16px}
+.ceo h3{margin:0 0 6px;color:var(--gold)}.ceo p{margin:6px 0;line-height:1.75;font-size:15px}
+.dec{font-size:14px;line-height:1.7;color:#cfd8f2;margin:4px 0;padding-left:14px;border-left:2px solid var(--line)}
+.log{max-height:280px;overflow:auto;font-size:13px;line-height:1.8;background:#0a1022;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.log time{color:var(--mut);margin-right:8px}
+.rules{font-size:14px;line-height:1.85;color:#cfd8f2}.rules b{color:var(--gold)}
+footer{color:var(--mut);font-size:12px;text-align:center;padding:24px 16px}
+@media (max-width:700px){#stage{height:52vh;min-height:340px}.hud{padding:10px 12px}.brand small{display:none}.kpi span:first-child{display:none}.kpi b{font-size:20px}.hint{display:none}h2{font-size:17px}.card .bal{font-size:22px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<section id="stage" aria-label="3D 辦公室">
+  <div class="hud">
+    <div class="brand">群星・插針獵人辦公室<small>斐波那契＋SNR 接插針｜CEO 裁決・多空辯論｜全部是虛擬單</small></div>
+    <div class="kpi"><span>總資產（本金 10,000 美元）</span><b id="kTotal">—</b><span id="kRet">—</span></div>
+  </div>
+  <div class="hint">拖曳旋轉・雙指縮放・點座位看說明</div>
+  <div id="tip" role="status"></div>
+</section>
+<main>
+  <h2>💰 四個子帳戶 <span class="tag" id="upd">讀取中…</span></h2>
+  <div class="grid" id="books"></div>
+
+  <h2>📈 下單模擬器 <span class="tag">雲端每 5 分鐘更新一次</span></h2>
+  <div class="tabs" id="bookTabs" role="tablist"></div>
+  <div class="sim">
+    <div class="simtop" id="simTop"></div>
+    <div class="tabs" id="subTabs"></div>
+    <div id="simBody"></div>
+  </div>
+
+  <h2>👑 CEO 裁決</h2>
+  <div class="ceo" id="ceo"></div>
+
+  <h2>⚔️ 多空辯論 <span class="tag" id="debDate"></span></h2>
+  <div class="deb" id="deb"></div>
+
+  <h2>🧩 外掛收集（開源策略與指標） <span class="tag">只收公開、免費、可下載的；一律先回測</span></h2>
+  <div id="plugins"></div>
+
+  <h2>🛰️ 動態紀錄</h2>
+  <div class="log" id="log"></div>
+
+  <h2>📘 規則</h2>
+  <div class="card rules">
+    <p><b>本金</b>：10,000 美元，四個子帳戶各 2,500，分開記帳、各自排名。目標只有一個：<b>本金成長</b>（先看賺多少錢，再看回落，最後才看勝率）。</p>
+    <p><b>進場</b>：只在「SNR 收盤關鍵位」與「自家斐波數值」重疊的地方<b>預掛限價單接插針</b>。斐波數值：1.13、1、0.886、0.786、0.618、0.559、0.5、0.322、0.277、0、−0.277、−0.322、−0.5、−0.559、−0.618。</p>
+    <p><b>止損</b>：A 式＝價格反向 10%（5 倍）；B 式＝保證金虧 10%（比特幣 10 倍＝價格 1%、小幣 20 倍＝價格 0.5%）。每筆止損時固定賠子帳戶 2%，強平價一定在止損外面。</p>
+    <p><b>出場</b>：TP1＝1R 平 1/3、止損移到成本；TP2＝2R 再平 1/3；TP3＝3R 全平。比特幣長單最長抱 45 天、短單 1 天；小幣 A 7 天、小幣 B 1 天。</p>
+    <p><b>套保</b>：比特幣長單賺到 0.5R 以上，碰到反向關鍵位又出現插針收回，就開主倉一半的反向單保護；主單結束時一起平。</p>
+    <p><b>熔斷</b>：任一子帳戶連虧 5 筆或從最高點回落 20%，停新單 3 天。</p>
+    <p><b>老實說</b>：這組斐波數值單獨用、SNR 用在小幣，過去回測都是虧的；B 式止損很近，手續費會吃掉每筆約三成風險。這裡用真實成績說話，不美化。資金費率尚未計入。</p>
+    <p>經驗手冊：<a href="https://github.com/a0917625816-afk/a0917625816-afk.github.io/blob/main/docs/%E7%B6%93%E9%A9%97%E6%89%8B%E5%86%8A.md" target="_blank" rel="noopener">打開</a>｜舊系統（群星指揮艙）：<a href="../office/">前往</a></p>
+  </div>
+</main>
+<footer>全部是虛擬單，不是投資建議。資料：BingX 公開行情。</footer>
+
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const usd = v => v == null || !isFinite(v) ? "—" : (+v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const px = v => { if (v == null || !isFinite(v)) return "—"; const a = Math.abs(v), d = a >= 1000 ? 1 : a >= 100 ? 2 : a >= 1 ? 4 : 6; return (+v).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }); };
+const tw = t => t ? new Date(t).toLocaleString("zh-TW", { timeZone: "Asia/Taipei", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }) : "—";
+const sgn = v => v > 0 ? "up" : v < 0 ? "dn" : "";
+const BOOKS = [["btcLong", "比特幣長單"], ["btcShort", "比特幣短單"], ["altA", "小幣 A"], ["altB", "小幣 B"]];
+
+// ───────── 3D 場景 ─────────
+const stage = $("stage"), mobile = matchMedia("(max-width:700px)").matches;
+const renderer = new THREE.WebGLRenderer({ antialias: !mobile, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.5 : 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
+stage.prepend(renderer.domElement);
+const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0x070a18, 0.022);
+const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 400); camera.position.set(0, 9.5, 19.5);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 2.2, 0); controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.47; controls.minDistance = 10; controls.maxDistance = 42; controls.autoRotate = true; controls.autoRotateSpeed = 0.45; controls.enablePan = false;
+const composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), mobile ? 0.8 : 1.05, 0.6, 0.2); composer.addPass(bloom);
+
+scene.add(new THREE.HemisphereLight(0x8ea0ff, 0x1a1530, 1.1)); scene.add(new THREE.AmbientLight(0x404a80, 0.6));
+const key = new THREE.DirectionalLight(0xffe2b0, 1.2); key.position.set(8, 18, 10); scene.add(key);
+const glowLight = new THREE.PointLight(0xf5c56b, 22, 22, 1.8); glowLight.position.set(0, 6, 0); scene.add(glowLight);
+
+// 地板：鏡面黑金＋霓虹格線
+const floor = new THREE.Mesh(new THREE.CircleGeometry(34, 96), new THREE.MeshStandardMaterial({ color: 0x0a0f22, metalness: 0.85, roughness: 0.28 }));
+floor.rotation.x = -Math.PI / 2; scene.add(floor);
+const grid = new THREE.PolarGridHelper(28, 24, 14, 96, 0x2a3f80, 0x172447); grid.position.y = 0.01; scene.add(grid);
+const ringMat = c => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.9 });
+const outer = new THREE.Mesh(new THREE.TorusGeometry(15.5, 0.05, 8, 160), ringMat(0x3ee0ff)); outer.rotation.x = Math.PI / 2; outer.position.y = 0.05; scene.add(outer);
+
+// 金色立柱與頂光
+for (let i = 0; i < 12; i++) {
+  const a = (i + 0.5) / 12 * Math.PI * 2, r = 25;
+  const col = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 9, 16), new THREE.MeshStandardMaterial({ color: 0x1a1f3a, metalness: 0.9, roughness: 0.2 }));
+  col.position.set(Math.cos(a) * r, 4.5, Math.sin(a) * r); scene.add(col);
+  for (const y of [0.4, 8.6]) { const band = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.06, 8, 24), new THREE.MeshBasicMaterial({ color: 0xf5c56b })); band.rotation.x = Math.PI / 2; band.position.set(col.position.x, y, col.position.z); scene.add(band); }
+}
+const crownRing = new THREE.Mesh(new THREE.TorusGeometry(25, 0.08, 8, 160), new THREE.MeshBasicMaterial({ color: 0xf5c56b, transparent: true, opacity: 0.6 })); crownRing.rotation.x = Math.PI / 2; crownRing.position.y = 6.2; scene.add(crownRing);
+// 天際線
+const city = new THREE.Group(); const winMat = new THREE.MeshBasicMaterial({ color: 0xffd38a });
+const bMat = new THREE.MeshStandardMaterial({ color: 0x0c1330, metalness: 0.6, roughness: 0.5 });
+for (let i = 0; i < 90; i++) {
+  const a = i / 90 * Math.PI * 2 + Math.random() * 0.03, r = 60 + Math.random() * 30, h = 6 + Math.random() * 34, w = 2 + Math.random() * 4;
+  const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), bMat); b.position.set(Math.cos(a) * r, h / 2 - 2, Math.sin(a) * r); b.lookAt(0, h / 2, 0); city.add(b);
+  for (let k = 0; k < 6; k++) { const wn = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.4), winMat); wn.position.set((Math.random() - 0.5) * w * 0.8, (Math.random() - 0.5) * h * 0.9, w / 2 + 0.01); b.add(wn); }
+}
+scene.add(city);
+const stars = new THREE.Points(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(Array.from({ length: 1500 }, (_, i) => (i % 3 === 1 ? 40 + Math.random() * 120 : (Math.random() - 0.5) * 360)), 3)), new THREE.PointsMaterial({ color: 0xaabfff, size: 0.35, transparent: true, opacity: 0.7 }));
+scene.add(stars);
+
+// 文字貼圖
+function textCanvas(lines, { w = 512, h = 256, bg = "rgba(8,14,34,.82)", border = "#3ee0ff" } = {}) {
+  const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d");
+  g.fillStyle = bg; g.strokeStyle = border; g.lineWidth = 6; const r = 26;
+  g.beginPath(); g.roundRect(4, 4, w - 8, h - 8, r); g.fill(); g.stroke();
+  let y = 22; for (const L of lines) { g.font = `${L.w || 700} ${L.s || 40}px "Noto Sans TC", sans-serif`; g.fillStyle = L.c || "#e8eefc"; g.textAlign = "center"; g.textBaseline = "top"; g.fillText(L.t, w / 2, y); y += (L.s || 40) * 1.28; }
+  return c;
+}
+function screen(lines, opts, size = [3.4, 1.7]) { const tex = new THREE.CanvasTexture(textCanvas(lines, opts)); tex.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(...size), new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, toneMapped: false })); m.userData.tex = tex; return m; }
+function updScreen(m, lines, opts) { const c = textCanvas(lines, opts); m.material.map.image = c; m.material.map.needsUpdate = true; }
+
+// 角色座位
+const ROLES = [
+  { id: "ceo", name: "CEO（Claude）", color: 0xf5c56b, pos: [0, 0, -7.5], big: true, desc: "總指揮：每天主持多空辯論後裁決，決定四個子帳戶的規則調整與外掛是否採用。唯一目標：本金成長。" },
+  { id: "bull", name: "多方辯手", color: 0x2fe39a, pos: [-6.5, 0, -2.5], desc: "每天提出三個最強做多理由、預先反駁空方，並自承最大弱點。" },
+  { id: "bear", name: "空方辯手", color: 0xff5a6a, pos: [6.5, 0, -2.5], desc: "每天提出三個最強做空理由、預先反駁多方，並自承最大弱點。" },
+  { id: "btcLong", name: "比特幣長單員", color: 0xffb34d, pos: [-9.5, 0, 4], desc: "4 小時關鍵位接插針，價格止損 10%、5 倍，最長抱 45 天，TP1-3 分批，可套保。" },
+  { id: "btcShort", name: "比特幣短單員", color: 0x3ee0ff, pos: [-4.5, 0, 8.5], desc: "1 小時關鍵位接插針，保證金止損 10%（10 倍＝價格 1%），最長抱 1 天。" },
+  { id: "altA", name: "小幣獵人 A", color: 0xb98cff, pos: [4.5, 0, 8.5], desc: "成交額前 15 大小幣，價格止損 10%、5 倍，最長 7 天。" },
+  { id: "altB", name: "小幣獵人 B", color: 0xff4fd8, pos: [9.5, 0, 4], desc: "成交額前 15 大小幣，保證金止損 10%（20 倍＝價格 0.5%），最長 1 天。高槓桿試做。" },
+  { id: "hedge", name: "套保員", color: 0x7fffd4, pos: [-11.5, 0, -3.5], desc: "比特幣長單浮盈 ≥0.5R、碰反向關鍵位又插針收回時，開主倉一半的反向單保護獲利。" },
+  { id: "plug", name: "外掛收集員", color: 0x8fb4ff, pos: [11.5, 0, -3.5], desc: "收集網路上公開、免費的策略與指標，送研究室回測，能讓本金成長的才採用。" },
+];
+const deskMat = new THREE.MeshStandardMaterial({ color: 0x141d3d, metalness: 0.7, roughness: 0.3 });
+const glass = new THREE.MeshPhysicalMaterial({ color: 0x9fd8ff, metalness: 0, roughness: 0.05, transmission: 0.6, transparent: true, opacity: 0.35 });
+const pickables = [], screens = {};
+for (const R of ROLES) {
+  const g = new THREE.Group(); g.position.set(...R.pos); g.lookAt(0, 0, 0);
+  const s = R.big ? 1.35 : 1;
+  const desk = new THREE.Mesh(new THREE.BoxGeometry(3.2 * s, 0.12, 1.5 * s), glass); desk.position.y = 1.05; g.add(desk);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.4, 1, 16), deskMat); base.position.y = 0.5; g.add(base);
+  const edge = new THREE.Mesh(new THREE.BoxGeometry(3.2 * s, 0.03, 0.03), new THREE.MeshBasicMaterial({ color: R.color })); edge.position.set(0, 1.12, 0.75 * s); g.add(edge);
+  // 人物
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.34 * s, 0.7 * s, 6, 16), new THREE.MeshStandardMaterial({ color: 0x1b2448, metalness: 0.4, roughness: 0.4 }));
+  body.position.set(0, 1.55 * s, -0.95 * s); g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.3 * s, 24, 16), new THREE.MeshStandardMaterial({ color: 0x22305e, metalness: 0.5, roughness: 0.3 })); head.position.set(0, 2.35 * s, -0.95 * s); g.add(head);
+  const visor = new THREE.Mesh(new THREE.TorusGeometry(0.22 * s, 0.045, 8, 32, Math.PI), new THREE.MeshBasicMaterial({ color: R.color })); visor.position.set(0, 2.38 * s, -0.7 * s); visor.rotation.z = Math.PI; g.add(visor);
+  if (R.id === "ceo") { const crown = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.05, 8, 6), new THREE.MeshBasicMaterial({ color: 0xf5c56b })); crown.rotation.x = Math.PI / 2; crown.position.set(0, 2.75, -1.28); g.add(crown); }
+  // 浮空螢幕
+  const sc = screen([{ t: R.name, s: 44, c: "#" + R.color.toString(16).padStart(6, "0") }, { t: "連線中…", s: 36 }], { border: "#" + R.color.toString(16).padStart(6, "0") }, R.big ? [6, 3] : [4.6, 2.3]);
+  sc.position.set(0, R.big ? 7.4 : 4.2, 0.2); g.add(sc); screens[R.id] = sc;
+  const halo = new THREE.Mesh(new THREE.RingGeometry(1.6 * s, 1.72 * s, 48), new THREE.MeshBasicMaterial({ color: R.color, transparent: true, opacity: 0.55, side: THREE.DoubleSide })); halo.rotation.x = -Math.PI / 2; halo.position.y = 0.03; g.add(halo);
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(1.9 * s, 7, 32, 1, true), new THREE.MeshBasicMaterial({ color: R.color, transparent: true, opacity: 0.035, side: THREE.DoubleSide, depthWrite: false }));
+  cone.position.y = 3.5; g.add(cone);
+  const spot = new THREE.PointLight(R.color, 3, 6, 2); spot.position.set(0, 3, 0.6); g.add(spot);
+  g.userData.role = R; g.traverse(o => { if (o.isMesh) { o.userData.role = R; pickables.push(o); } });
+  scene.add(g); R.group = g; R.halo = halo;
+}
+// 多空對決光束
+const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 13, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45 }));
+beam.rotation.z = Math.PI / 2; beam.position.set(0, 2.4, -2.5); scene.add(beam);
+// 中央全息：總資產
+const core = new THREE.Group(); scene.add(core);
+const coreRing = new THREE.Mesh(new THREE.TorusGeometry(2.3, 0.08, 16, 120), new THREE.MeshBasicMaterial({ color: 0xf5c56b })); coreRing.rotation.x = Math.PI / 2; coreRing.position.y = 1.2; core.add(coreRing);
+const coreRing2 = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.04, 16, 120), new THREE.MeshBasicMaterial({ color: 0x3ee0ff })); coreRing2.position.y = 3; core.add(coreRing2);
+const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.9, 0), new THREE.MeshStandardMaterial({ color: 0xf5c56b, emissive: 0x7a4c00, metalness: 1, roughness: 0.15 })); gem.position.y = 3; core.add(gem);
+const coreScreen = screen([{ t: "總資產", s: 40, c: "#8e9cc0" }, { t: "—", s: 72, c: "#f5c56b", w: 900 }], { border: "#f5c56b", w: 640, h: 300 }, [5, 2.35]);
+coreScreen.position.y = 4.9; core.add(coreScreen);
+// 小幣光球
+const coinGroup = new THREE.Group(); scene.add(coinGroup);
+function setCoins(list) {
+  coinGroup.clear();
+  (list || []).slice(0, 15).forEach((b, i) => {
+    const m = screen([{ t: b, s: 60, c: "#ff9ff0", w: 900 }], { w: 256, h: 128, border: "#ff4fd8", bg: "rgba(30,8,40,.75)" }, [1.3, 0.65]);
+    const a = i / 15 * Math.PI * 2; m.userData.a = a; m.userData.r = 19; m.userData.y = 2.2 + (i % 3) * 1.1; coinGroup.add(m);
+  });
+}
+function lineOf(b) { if (!b) return "—"; const r = b.stats?.ret ?? 0; return `${usd(b.equity ?? b.usd)}（${r >= 0 ? "+" : ""}${r}%）`; }
+
+// 點擊座位
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(); let downAt = null;
+renderer.domElement.addEventListener("pointerdown", e => { downAt = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener("pointerup", e => {
+  if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
+  const r = renderer.domElement.getBoundingClientRect(); mouse.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+  ray.setFromCamera(mouse, camera); const hit = ray.intersectObjects(pickables, false)[0];
+  const tip = $("tip");
+  if (!hit) { tip.style.display = "none"; return; }
+  const R = hit.object.userData.role; tip.innerHTML = `<h4>${esc(R.name)}</h4>${esc(R.desc)}${roleExtra(R.id)}`; tip.style.display = "block";
+  if (["btcLong", "btcShort", "altA", "altB"].includes(R.id)) { curBook = R.id; renderSim(); }
+});
+
+function resize() { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); composer.setSize(w, h); bloom.setSize(w * (mobile ? 0.5 : 0.75), h * (mobile ? 0.5 : 0.75)); camera.aspect = w / h; camera.position.z = w < 600 ? 27 : 19.5; camera.position.y = w < 600 ? 12 : 9.5; camera.updateProjectionMatrix(); }
+addEventListener("resize", resize); resize();
+const clock = new THREE.Clock(); let visible = true; const _v = new THREE.Vector3(), _v2 = new THREE.Vector3();
+new IntersectionObserver(es => { visible = es[0].isIntersecting; }).observe(stage);
+document.addEventListener("visibilitychange", () => { visible = !document.hidden; });
+(function loop() {
+  requestAnimationFrame(loop); if (!visible) return;
+  const t = clock.getElapsedTime();
+  coreRing.rotation.z = t * 0.4; coreRing2.rotation.y = t * 0.7; gem.rotation.y = t * 0.9; gem.position.y = 3 + Math.sin(t * 1.4) * 0.18;
+  coreScreen.lookAt(camera.position);
+  for (const R of ROLES) { R.halo.material.opacity = 0.35 + 0.25 * Math.sin(t * 2 + R.pos[0]); const sc = screens[R.id]; if (sc) { sc.getWorldPosition(_v); _v2.set(camera.position.x, _v.y, camera.position.z); sc.lookAt(_v2); } }
+  beam.material.opacity = 0.25 + 0.25 * Math.abs(Math.sin(t * 3));
+  coinGroup.children.forEach(m => { const a = m.userData.a + t * 0.08; m.position.set(Math.cos(a) * m.userData.r, m.userData.y + Math.sin(t + a) * 0.25, Math.sin(a) * m.userData.r); m.lookAt(camera.position); });
+  city.rotation.y = t * 0.004;
+  controls.update(); composer.render();
+})();
+
+// ───────── 資料 ─────────
+let V2 = null, I2 = null, curBook = "btcLong", curSub = "pos";
+function roleExtra(id) {
+  if (!V2) return "";
+  const b = V2.books?.[id];
+  if (b) return `<br><b style="color:#f5c56b">${lineOf(b)}</b>｜持倉 ${b.open.length}・掛單 ${b.orders.filter(o => !o.done).length}・已結束 ${b.stats?.n || 0} 筆`;
+  if (id === "ceo" && I2?.ceo) return `<br><b style="color:#f5c56b">最新裁決：</b>${esc((I2.ceo.text || "").slice(0, 120))}…`;
+  if (id === "hedge") { const n = Object.values(V2.books || {}).reduce((s, b) => s + (b.stats?.hedges || 0), 0); return `<br>已結束的套保單：${n} 筆`; }
+  return "";
+}
+function renderBooks() {
+  $("books").innerHTML = BOOKS.map(([k, nm]) => {
+    const b = V2.books[k] || {}, s = b.stats || {}, live = b.orders ? b.orders.filter(o => !o.done).length : 0;
+    return `<div class="card"><div class="nm">${esc(b.name || nm)}</div><div class="bal ${sgn((b.equity ?? b.usd) - b.cap)}">${usd(b.equity ?? b.usd)}</div>
+    <div class="row"><span>報酬（含持倉浮動）</span><b class="${sgn((b.equity ?? b.usd) - b.cap)}">${((b.equity ?? b.usd) / b.cap * 100 - 100 >= 0 ? "+" : "") + ((b.equity ?? b.usd) / b.cap * 100 - 100).toFixed(2)}%</b></div><div class="row"><span>已實現</span><b class="${sgn(s.sumUsd)}">${s.sumUsd >= 0 ? "+" : ""}${usd(s.sumUsd)} 美元</b></div>
+    <div class="row"><span>已結束</span><b>${s.n || 0} 筆・勝率 ${s.n ? s.win + "%" : "—"}</b></div>
+    <div class="row"><span>平均每筆</span><b class="${sgn(s.avgR)}">${s.avgR == null ? "—" : (s.avgR > 0 ? "+" : "") + s.avgR + "R"}</b></div>
+    <div class="row"><span>持倉／掛單</span><b>${(b.open || []).length}／${live}</b></div>
+    <div style="margin-top:6px"><span class="pill">${b.style === "A" ? "價格止損 10%" : "保證金止損 10%"}</span><span class="pill">${b.lev} 倍</span>${b.paused ? '<span class="pill warn">熔斷暫停中</span>' : '<span class="pill on">運作中</span>'}</div></div>`;
+  }).join("");
+}
+function renderSim() {
+  $("bookTabs").innerHTML = BOOKS.map(([k, nm]) => `<button role="tab" data-b="${k}" aria-pressed="${k === curBook}">${nm}</button>`).join("");
+  const b = V2.books[curBook], s = b.stats || {}, live = b.orders.filter(o => !o.done);
+  const used = b.open.reduce((a, p) => a + (p.margin || 0), 0), unreal = (b.equity ?? b.usd) - b.usd;
+  $("simTop").innerHTML = `<div><span>帳戶權益</span><b>${usd(b.equity ?? b.usd)}</b></div><div><span>可用保證金</span><b>${usd(b.usd - used)}</b></div><div><span>未實現盈虧</span><b class="${sgn(unreal)}">${unreal >= 0 ? "+" : ""}${usd(unreal)}</b></div><div><span>槓桿／止損</span><b>${b.lev} 倍／${b.style === "A" ? "價格 10%" : "保證金 10%"}</b></div><div><span>最大回落</span><b>${s.maxDD ?? 0}%</b></div>`;
+  const subs = [["pos", `持倉 (${b.open.length})`], ["ord", `掛單 (${live.length})`], ["his", `歷史 (${b.closed.length})`], ["watch", "關鍵位"]];
+  $("subTabs").innerHTML = subs.map(([k, l]) => `<button data-s="${k}" aria-pressed="${k === curSub}">${l}</button>`).join("");
+  let h = "";
+  if (curSub === "pos") h = b.open.length ? `<div class="tw"><table><thead><tr><th>幣</th><th>方向</th><th>類型</th><th>開倉價</th><th>現價</th><th>止損</th><th>強平價</th><th>TP1／TP2／TP3</th><th>進度</th><th>浮動</th><th>保證金</th><th>斐波＋SNR</th></tr></thead><tbody>${b.open.map(p => `<tr><td><b>${esc(p.base)}</b></td><td class="${p.side === "long" ? "up" : "dn"}">${p.side === "long" ? "做多" : "做空"}</td><td>${esc(p.kind || "主單")}</td><td>${px(p.e)}</td><td>${px(p.mark)}</td><td>${px(p.stop)}</td><td>${px(p.liq)}</td><td>${(p.tp || []).map(px).join("／")}</td><td><span class="tp">${[0, 1, 2].map(i => `<i class="${i < p.hit ? "on" : ""}"></i>`).join("")}</span></td><td class="${sgn(p.curR)}">${p.curR == null ? "—" : (p.curR > 0 ? "+" : "") + p.curR + "R"}</td><td>${usd(p.margin)}</td><td>${esc(p.fib)}｜${esc(p.snr)}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">目前沒有持倉。掛單在等插針，價格刺到才會成交。</div>`;
+  if (curSub === "ord") h = live.length ? `<div class="tw"><table><thead><tr><th>幣</th><th>方向</th><th>掛單價</th><th>掛單時現價</th><th>預計止損</th><th>斐波</th><th>SNR</th><th>到期</th></tr></thead><tbody>${live.map(o => `<tr><td><b>${esc(o.base)}</b></td><td class="${o.side === "long" ? "up" : "dn"}">${o.side === "long" ? "接多" : "接空"}</td><td>${px(o.price)}</td><td>${px(o.last)}</td><td>${px(o.stopPreview)}</td><td>${esc(o.fib)}</td><td>${esc(o.snr)}</td><td>${tw(o.expires)}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">目前沒有掛單。沒有斐波和 SNR 重疊的位置時就不掛。</div>`;
+  if (curSub === "his") h = b.closed.length ? `<div class="tw"><table><thead><tr><th>平倉時間</th><th>幣</th><th>方向</th><th>類型</th><th>開倉</th><th>平倉</th><th>原因</th><th>R</th><th>盈虧（美元）</th><th>餘額</th></tr></thead><tbody>${b.closed.map(c => `<tr><td>${tw(c.tx)}</td><td><b>${esc(c.base)}</b></td><td>${c.side === "long" ? "多" : "空"}</td><td>${esc(c.kind)}</td><td>${px(c.e)}</td><td>${px(c.x)}</td><td>${esc(c.why)}</td><td class="${sgn(c.R)}">${c.R > 0 ? "+" : ""}${c.R}R</td><td class="${sgn(c.pnl)}"><b>${c.pnl > 0 ? "+" : ""}${usd(c.pnl)}</b></td><td>${usd(c.bal)}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">還沒有結束的單。</div>`;
+  if (curSub === "watch") h = (b.watch || []).length ? `<div class="tw"><table><thead><tr><th>幣</th><th>現價</th><th>SNR 關鍵位（新鮮、未被碰過）</th><th>重疊掛單數</th></tr></thead><tbody>${b.watch.map(w => `<tr><td><b>${esc(w.base)}</b></td><td>${px(w.last)}</td><td>${w.keys.map(k => `<span class="pill ${k.kind === "sup" ? "on" : "warn"}">${k.kind === "sup" ? "支撐" : "壓力"} ${px(k.p)}</span>`).join("") || "—"}</td><td>${w.setups}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">還在讀取關鍵位。</div>`;
+  $("simBody").innerHTML = h;
+}
+$("bookTabs").addEventListener("click", e => { const k = e.target.closest("button")?.dataset.b; if (k) { curBook = k; renderSim(); } });
+$("subTabs").addEventListener("click", e => { const k = e.target.closest("button")?.dataset.s; if (k) { curSub = k; renderSim(); } });
+
+function renderIntel() {
+  const c = I2?.ceo || {};
+  $("ceo").innerHTML = `<h3>${esc(c.verdict || "等待第一場會議")}</h3><p>${esc(c.text || "")}</p>${(c.decisions || []).slice(0, 8).map(d => `<div class="dec"><b>${esc(d.date)}</b>　${esc(d.text)}</div>`).join("")}`;
+  const side = (o, cls, nm) => `<div class="side ${cls}"><h3>${nm}${I2.winner && I2.winner === cls ? "　🏆 本期勝方" : ""}</h3>${o?.points?.length ? `<ol>${o.points.map(p => `<li>${esc(p)}</li>`).join("")}</ol>${o.rebut?.length ? `<p style="font-size:13px;color:#8e9cc0;margin:8px 0 0">反駁：${o.rebut.map(esc).join("；")}</p>` : ""}${o.weak ? `<p style="font-size:13px;color:#8e9cc0;margin:6px 0 0">自承弱點：${esc(o.weak)}</p>` : ""}` : `<p style="color:#8e9cc0;font-size:14px">第一場辯論在每日會議後出現。</p>`}</div>`;
+  $("deb").innerHTML = side(I2?.bull, "bull", "🐂 多方") + side(I2?.bear, "bear", "🐻 空方");
+  $("debDate").textContent = I2?.lastMeeting ? `最近一次：${I2.lastMeeting}` : "";
+  const P = I2?.plugins || [];
+  $("plugins").innerHTML = P.length ? `<div class="tw"><table><thead><tr><th>名稱</th><th>來源</th><th>內容</th><th>狀態</th></tr></thead><tbody>${P.map(p => `<tr><td><b>${esc(p.name)}</b></td><td>${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">連結</a>` : "—"}</td><td style="white-space:normal;min-width:260px">${esc(p.note || "")}</td><td>${esc(p.status || "")}</td></tr>`).join("")}</tbody></table></div>` : `<div class="card"><span class="nm">外掛收集員每天會整理一批，合格的才採用。</span></div>`;
+  if (screens.ceo) updScreen(screens.ceo, [{ t: "CEO（Claude）", s: 44, c: "#f5c56b" }, { t: (c.verdict || "開幕").slice(0, 12), s: 40 }, { t: I2?.lastMeeting ? "會議 " + I2.lastMeeting : "今晚首場會議", s: 30, c: "#8e9cc0", w: 500 }], { border: "#f5c56b" });
+  if (screens.bull) updScreen(screens.bull, [{ t: "多方辯手", s: 44, c: "#2fe39a" }, { t: I2?.winner === "bull" ? "🏆 本期勝" : (I2?.bull?.points?.length ? "已提出 3 理由" : "待命"), s: 38 }], { border: "#2fe39a" });
+  if (screens.bear) updScreen(screens.bear, [{ t: "空方辯手", s: 44, c: "#ff5a6a" }, { t: I2?.winner === "bear" ? "🏆 本期勝" : (I2?.bear?.points?.length ? "已提出 3 理由" : "待命"), s: 38 }], { border: "#ff5a6a" });
+  if (screens.plug) updScreen(screens.plug, [{ t: "外掛收集員", s: 44, c: "#8fb4ff" }, { t: `已收 ${P.length} 個`, s: 38 }], { border: "#8fb4ff" });
+}
+function render3d() {
+  updScreen(coreScreen, [{ t: "總資產（本金 10,000）", s: 38, c: "#8e9cc0" }, { t: usd(V2.total?.equity), s: 76, c: "#f5c56b", w: 900 }, { t: `${V2.total.ret >= 0 ? "+" : ""}${V2.total.ret}%｜BTC ${px(V2.btc?.last)}`, s: 36, c: V2.total.ret >= 0 ? "#2fe39a" : "#ff5a6a" }], { border: "#f5c56b", w: 640, h: 300 });
+  const col = { btcLong: "#ffb34d", btcShort: "#3ee0ff", altA: "#b98cff", altB: "#ff4fd8" };
+  for (const [k] of BOOKS) { const b = V2.books[k]; if (b && screens[k]) updScreen(screens[k], [{ t: ROLES.find(r => r.id === k).name, s: 42, c: col[k] }, { t: lineOf(b), s: 34 }, { t: `持 ${b.open.length}・掛 ${b.orders.filter(o => !o.done).length}・結 ${b.stats?.n || 0}${b.paused ? "・熔斷" : ""}`, s: 30, c: "#8e9cc0", w: 500 }], { border: col[k] }); }
+  const hedges = Object.values(V2.books).reduce((s, b) => s + b.open.filter(p => p.kind === "套保").length, 0);
+  updScreen(screens.hedge, [{ t: "套保員", s: 44, c: "#7fffd4" }, { t: hedges ? `保護中 ${hedges} 張` : "待命", s: 38 }], { border: "#7fffd4" });
+  setCoins(V2.alts);
+}
+async function load() {
+  try {
+    const [a, b] = await Promise.all([fetch("../v2.json?t=" + Date.now()).then(r => r.ok ? r.json() : null), fetch("../intel2.json?t=" + Date.now()).then(r => r.ok ? r.json() : null)]);
+    I2 = b || { ceo: {} };
+    if (a) {
+      V2 = a;
+      $("kTotal").textContent = usd(V2.total.equity) + " 美元";
+      $("kRet").innerHTML = `<span class="${sgn(V2.total.ret)}">${V2.total.ret >= 0 ? "+" : ""}${V2.total.ret}%</span>｜BTC ${px(V2.btc?.last)}`;
+      $("upd").textContent = "更新：" + tw(Date.parse(V2.updated));
+      renderBooks(); renderSim(); render3d();
+      $("log").innerHTML = (V2.log || []).length ? V2.log.map(l => `<div><time>${tw(l.t)}</time>${esc(l.m)}</div>`).join("") : "等待第一筆動態…";
+    } else { $("upd").textContent = "雲端帳戶第一次運算中，幾分鐘後再來看"; $("books").innerHTML = `<div class="card"><span class="nm">新帳戶剛開張，雲端機器人第一次運算完成後就會出現。</span></div>`; }
+    renderIntel();
+  } catch (e) { $("upd").textContent = "讀取失敗，稍後自動重試"; console.log(e); }
+}
+load(); setInterval(load, 60000);
+</script>
+</body>
+</html>
