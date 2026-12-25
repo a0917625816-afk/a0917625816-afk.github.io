@@ -212,4 +212,13 @@ st.alts = alts;
 st.log = st.log.slice(0, 120);
 st.updated = new Date(now).toISOString();
 await fs.writeFile(FILE, JSON.stringify(st));
+// 給網頁圖表用的真實 K 線（BTC＋所有有持倉／掛單／近 3 天成交的幣）
+{
+  const used = new Set(["BTC"]);
+  for (const b of Object.values(st.books)) { b.open.forEach(p => used.add(p.base)); b.orders.filter(o => !o.done).forEach(o => used.add(o.base)); b.closed.filter(c => now - c.tx < 3 * D1).forEach(c => used.add(c.base)); }
+  const K = { updated: st.updated, coins: {} };
+  const pack = (a, n) => (a || []).slice(-n).map(b => [b.t, +b.o.toPrecision(7), +b.h.toPrecision(7), +b.l.toPrecision(7), +b.c.toPrecision(7), Math.round(b.v || 0)]);
+  for (const base of used) if (DATA[base]) K.coins[base] = { "15m": pack(DATA[base]["15m"], 200), "1h": pack(DATA[base]["1h"], 150), ...(base === "BTC" ? { "4h": pack(DATA[base]["4h"], 120) } : {}) };
+  await fs.writeFile(FILE.replace(/v2\.json$/, "v2k.json"), JSON.stringify(K));
+}
 console.log("v2 完成", JSON.stringify(st.total), Object.entries(st.books).map(([k, b]) => `${k}:${b.usd} 掛${b.orders.filter(o => !o.done).length} 持${b.open.length} 結${b.closed.length}`).join(" "));
