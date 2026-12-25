@@ -220,6 +220,9 @@ function scoreFlow(k, oi, top, glob) {
   if (oi && oi.length >= 5) f.oiChg = +((+oi.at(-1).sumOpenInterest / +oi.at(-5).sumOpenInterest - 1) * 100).toFixed(2);
   if (top && top.length >= 5) { f.topL = +(+top.at(-1).longAccount * 100).toFixed(1); f.topChg = +(f.topL - +top.at(-5).longAccount * 100).toFixed(2); }
   if (glob && glob.length) f.globL = +(+glob.at(-1).longAccount * 100).toFixed(1);
+  return grade(f);
+}
+function grade(f) {
   const sg = Math.sign(f.pchg), mv = Math.abs(f.pchg) >= 0.3;
   let sc = clampN(f.delta / 15, -1, 1) * 35;
   if (f.oiChg != null && mv) sc += f.oiChg >= 0.5 ? sg * 25 : f.oiChg <= -0.5 ? sg * 8 : 0;
@@ -232,11 +235,22 @@ function scoreFlow(k, oi, top, glob) {
 async function flowOf(base) {
   const F = "https://fapi.binance.com", sy = base + "USDT";
   const [k, oi, top, glob] = await Promise.all([bget(`${F}/fapi/v1/klines?symbol=${sy}&interval=15m&limit=30`), bget(`${F}/futures/data/openInterestHist?symbol=${sy}&period=15m&limit=30`), bget(`${F}/futures/data/topLongShortPositionRatio?symbol=${sy}&period=15m&limit=30`), bget(`${F}/futures/data/globalLongShortAccountRatio?symbol=${sy}&period=15m&limit=30`)]);
-  return Array.isArray(k) ? scoreFlow(k, oi, top, glob) : null;
+  if (Array.isArray(k)) { const f = scoreFlow(k, oi, top, glob); if (f) f.src = "幣安"; return f; }
+  return flowOKX(base);
+}
+// 備援：OKX 公開統計（5 分鐘一筆，取近 1 小時）＋ BingX K 線算價格與量能
+async function flowOKX(base) {
+  const O = "https://www.okx.com/api/v5/rubik/stat", q = `ccy=${base}&period=5m`;
+  const [tv, oi, ls] = await Promise.all([bget(`${O}/taker-volume?${q}&instType=CONTRACTS`), bget(`${O}/contracts/open-interest-volume?${q}`), bget(`${O}/contracts/long-short-account-ratio?${q}`)]);
+  const T = tv && tv.data, OI = oi && oi.data, LS = ls && ls.data; if (!T || T.length < 12) return null;
+  const B = (DATA[base] && DATA[base]["15m"]) || []; if (B.length < 26) return null;
+  const sell = T.slice(0, 12).reduce((s, x) => s + +x[1], 0), buy = T.slice(0, 12).reduce((s, x) => s + +x[2], 0);
+  const f = { rvol: rvolOf(base, B.at(-1).t), delta: buy + sell ? +((buy - sell) / (buy + sell) * 100).toFixed(1) : 0, pchg: +((B.at(-1).c / B.at(-5).c - 1) * 100).toFixed(2), oiChg: OI && OI.length > 12 ? +((+OI[0][1] / +OI[12][1] - 1) * 100).toFixed(2) : null, topL: null, topChg: null, globL: LS && LS.length ? +(+LS[0][1] / (1 + +LS[0][1]) * 100).toFixed(1) : null, src: "OKX" };
+  return grade(f);
 }
 function rvolOf(base, t) { const B = (DATA[base] && DATA[base]["15m"]) || [], i = B.findLastIndex(b => b.t <= t); if (i < 20) return null; const avg = B.slice(i - 20, i).reduce((s, b) => s + (b.v || 0), 0) / 20; return avg ? +((B[i].v || 0) / avg).toFixed(2) : null; }
 if (!process.env.MOCK) {
-  st.flowBTC = await flowOf("BTC"); st.flowSrc = st.flowBTC ? "幣安合約公開統計" : "雲端連不到幣安，只記量能倍數";
+  st.flowBTC = await flowOf("BTC"); st.flowSrc = st.flowBTC ? st.flowBTC.src + " 公開統計" : "雲端連不到幣安與 OKX，只記量能倍數";
   for (const bk of Object.values(st.books)) for (const p of bk.open) if (!p.flow && now - p.t < 2 * H1) { const f = await flowOf(p.base); p.flow = f ? { ...f, at: now } : { rvol: rvolOf(p.base, p.t), at: now }; }
   console.log("主力快照", st.flowSrc, JSON.stringify(st.flowBTC));
 }
