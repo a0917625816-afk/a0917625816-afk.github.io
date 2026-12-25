@@ -23,7 +23,7 @@ a{color:var(--cy)}
 .live{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--mut)}.live i{width:8px;height:8px;border-radius:50%;background:#555;display:inline-block}.live.on i{background:#ff3b5c;box-shadow:0 0 8px #ff3b5c;animation:blink 1.2s infinite}
 @keyframes blink{50%{opacity:.25}}
 .hint{position:absolute;left:16px;bottom:12px;font-size:12px;color:var(--mut);pointer-events:none;background:#04060daa;padding:4px 10px;border-radius:99px}
-#tip{position:absolute;right:16px;bottom:12px;max-width:min(360px,calc(100% - 32px));background:#0b1120e6;backdrop-filter:blur(10px);border:1px solid var(--line2);border-radius:14px;padding:12px 14px;font-size:14px;line-height:1.6;display:none}
+#tip{pointer-events:auto;position:absolute;right:16px;bottom:12px;max-width:min(360px,calc(100% - 32px));background:#0b1120e6;backdrop-filter:blur(10px);border:1px solid var(--line2);border-radius:14px;padding:12px 14px;font-size:14px;line-height:1.6;display:none}
 #tip h4{margin:0 0 4px;font-size:15px;color:var(--gold)}
 main{max-width:1440px;margin:0 auto;padding:18px 14px 60px}
 h2{font-size:19px;margin:28px 0 12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -119,6 +119,22 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px 16px}
 @media (max-width:760px){.term{grid-template-columns:minmax(0,1fr)}.side{display:grid;grid-template-columns:1fr 1fr}.tk{border-top:0;border-left:1px solid var(--line)}#chart{height:380px}}
 @media (max-width:560px){.side{display:block}.tk{border-left:0;border-top:1px solid var(--line)}#chart{height:340px}.ch-head .last{font-size:19px}.ch-head .st{display:none}.ch-head .st.keep{display:block}}
 @media (max-width:700px){#stage{height:56vh;min-height:360px}.hud{padding:10px 12px;flex-direction:column;gap:2px}.kpi{text-align:left}.brand{font-size:16px}.brand small{display:none}.kpi span.lbl{display:none}.kpi b{font-size:20px}.hint{display:none}h2{font-size:17px}.card .bal{font-size:22px}}
+
+#stage{height:100vh;height:100dvh;max-height:none;min-height:0}
+body{padding-bottom:0}
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;gap:4px;justify-content:center;overflow-x:auto;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:linear-gradient(#04060d00,#04060df2 35%);scrollbar-width:none}
+.dock::-webkit-scrollbar{display:none}
+.dock button{flex:0 0 auto;font:inherit;font-size:14px;color:#cfd8f2;background:#0b1120cc;backdrop-filter:blur(8px);border:1px solid var(--line2);border-radius:12px;padding:9px 14px;cursor:pointer;min-height:42px;white-space:nowrap}
+.dock button[aria-current=page]{background:linear-gradient(90deg,#f5c56b,#ffde9a);color:#1b1404;border-color:transparent;font-weight:700}
+#pages{position:fixed;inset:0;bottom:0;z-index:40;overflow:auto;background:var(--bg);max-width:none;padding:0 0 90px;-webkit-overflow-scrolling:touch}
+#pages .page{max-width:1440px;margin:0 auto;padding:0 14px}
+#pages .page>h2:first-child{margin-top:16px}
+.pgbar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:10px 14px;background:#05070fee;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.pgbar button{font:inherit;font-size:14px;color:var(--gold);background:transparent;border:1px solid #f5c56b66;border-radius:10px;padding:7px 12px;cursor:pointer;min-height:38px}
+.pgbar span{font-weight:700}
+.hint{bottom:74px}#tip{bottom:74px}
+.dock{justify-content:flex-start}@media (min-width:1100px){.dock{justify-content:center}}
+footer{display:none}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
@@ -130,13 +146,17 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px 16px}
     <div class="brand">群星・插針獵人交易大廳<small>斐波那契＋SNR 接插針｜CEO 裁決・多空辯論｜全部是虛擬單</small></div>
     <div class="kpi"><span class="lbl">總資產（本金 10,000 美元）</span><b id="kTotal">—</b><span id="kRet">—</span><br><span class="live" id="liveDot"><i></i>連線中</span></div>
   </div>
-  <div class="hint">拖曳旋轉・雙指縮放・點員工看說明</div>
+  <div class="hint">拖曳旋轉・雙指縮放・點員工看說明・下方分頁看詳細</div>
   <div id="tip" role="status"></div>
 </section>
-<main>
+<main id="pages" hidden>
+  <div class="pgbar"><button id="backBtn" type="button">← 回辦公室</button><span id="pgTitle"></span></div>
+  <section class="page" data-page="books" hidden>
   <h2>💰 四個子帳戶 <span class="tag" id="upd">讀取中…</span></h2>
   <div class="grid" id="books"></div>
 
+  </section>
+  <section class="page" data-page="term" hidden>
   <h2>📈 合約交易終端 <span class="tag">機器人的虛擬單，跟交易所下單畫面一樣看；K 線與價格即時跳動</span></h2>
   <div class="term">
     <div class="acctbar">
@@ -163,21 +183,33 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px 16px}
     </div>
   </div>
 
+  </section>
+  <section class="page" data-page="bt" hidden>
   <h2>🔬 回測預期 vs 實際 <span class="tag">同一套規則重播過去兩年（第六十七輪）</span></h2>
   <div id="bt"></div>
 
+  </section>
+  <section class="page" data-page="ceo" hidden>
   <h2>👑 CEO 裁決</h2>
   <div class="ceo" id="ceo"></div>
 
+  </section>
+  <section class="page" data-page="deb" hidden>
   <h2>⚔️ 多空辯論 <span class="tag" id="debDate"></span></h2>
   <div class="deb" id="deb"></div>
 
+  </section>
+  <section class="page" data-page="plug" hidden>
   <h2>🧩 外掛收集（開源策略與指標） <span class="tag">只收公開、免費、可下載的；一律先回測</span></h2>
   <div id="plugins"></div>
 
+  </section>
+  <section class="page" data-page="log" hidden>
   <h2>🛰️ 動態紀錄</h2>
   <div class="log" id="log"></div>
 
+  </section>
+  <section class="page" data-page="rules" hidden>
   <h2>📘 規則</h2>
   <div class="card rules">
     <p><b>本金</b>：10,000 美元，四個子帳戶各 2,500，分開記帳、各自排名。目標只有一個：<b>本金成長</b>（先看賺多少錢，再看回落，最後才看勝率）。</p>
@@ -190,7 +222,10 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px 16px}
     <p><b>老實說</b>：這組斐波數值單獨用、SNR 用在小幣，過去回測都是虧的；B 式止損很近，手續費會吃掉每筆約三成風險。這裡用真實成績說話，不美化。資金費率尚未計入。</p>
     <p>經驗手冊：<a href="https://github.com/a0917625816-afk/a0917625816-afk.github.io/blob/main/docs/%E7%B6%93%E9%A9%97%E6%89%8B%E5%86%8A.md" target="_blank" rel="noopener">打開</a>｜舊系統（群星指揮艙）：<a href="../office/">前往</a></p>
   </div>
+
+  </section>
 </main>
+<nav class="dock" id="dock" aria-label="分頁"><button data-go="">🏢 辦公室</button><button data-go="books">💰 子帳戶</button><button data-go="term">📈 交易終端</button><button data-go="bt">🔬 回測對照</button><button data-go="ceo">👑 CEO 裁決</button><button data-go="deb">⚔️ 多空辯論</button><button data-go="plug">🧩 外掛收集</button><button data-go="log">🛰️ 動態紀錄</button><button data-go="rules">📘 規則</button></nav>
 <footer>全部是虛擬單，不是投資建議。下單判斷：BingX 公開行情；網頁即時行情：幣安合約公開行情。</footer>
 
 <script type="module">
@@ -388,7 +423,7 @@ function tickUI() {
   });
 }
 setInterval(() => { if (obDirty) { obDirty = false; renderOB(); } }, 700);
-function selectSym(b) { if (!b || b === T.sym) return; T.sym = b; T.tk = 0; LIVE.book = null; renderMk(); renderTicket(); loadChart(); document.querySelector(".chartw").scrollIntoView({ behavior: "smooth", block: "nearest" }); }
+function selectSym(b) { if (!b || b === T.sym) return; T.sym = b; T.tk = 0; LIVE.book = null; renderMk(); renderTicket(); loadChart(); if (pageOpen) document.querySelector(".chartw").scrollIntoView({ behavior: "smooth", block: "nearest" }); }
 $("mk").addEventListener("click", e => selectSym(e.target.closest("button")?.dataset.sym));
 $("bbody").addEventListener("click", e => { const el = e.target.closest("[data-sym]"); if (el) selectSym(el.dataset.sym); });
 $("btabs").addEventListener("click", e => { const k = e.target.closest("button")?.dataset.bt; if (k) { T.tab = k; renderBottom(); } });
@@ -397,6 +432,21 @@ $("ticket").addEventListener("click", e => { const d = +e.target.closest("button
 $("ivSeg").innerHTML = [["15m", "15 分"], ["1h", "1 時"], ["4h", "4 時"]].map(([k, l]) => `<button data-iv="${k}" aria-pressed="${k === T.iv}">${l}</button>`).join("");
 $("ivSeg").addEventListener("click", e => { const k = e.target.closest("button")?.dataset.iv; if (k && k !== T.iv) { T.iv = k; $("ivSeg").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.iv === k)); loadChart(); } });
 function renderTerm() { renderAcct(); renderMk(); renderTicket(); renderBottom(); overlays(); }
+
+
+// ───────── 分頁 ─────────
+let pageOpen = false;
+function route() {
+  const id = location.hash.slice(1), pg = document.querySelector(`.page[data-page="${CSS.escape(id)}"]`);
+  document.querySelectorAll(".page").forEach(x => x.hidden = x !== pg);
+  $("pages").hidden = !pg; pageOpen = !!pg;
+  document.querySelectorAll("#dock button").forEach(b => { if ((b.dataset.go || "") === (pg ? id : "")) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
+  $("pgTitle").textContent = pg ? document.querySelector(`#dock button[data-go="${id}"]`).textContent : "";
+  if (pg) { $("pages").scrollTop = 0; if (id === "term" && chart) setTimeout(() => chart.timeScale().scrollToRealTime(), 50); }
+}
+$("dock").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; const g = b.dataset.go || ""; if (g) location.hash = g; else history.replaceState(null, "", location.pathname + location.search), route(); });
+$("backBtn").addEventListener("click", () => { history.replaceState(null, "", location.pathname + location.search); route(); });
+addEventListener("hashchange", route); route();
 
 // ───────── 3D 交易大廳 ─────────
 const stage = $("stage"), mobile = matchMedia("(max-width:700px)").matches;
@@ -635,18 +685,18 @@ renderer.domElement.addEventListener("pointerup", e => {
 });
 function roleExtra(id) {
   if (!V2) return ""; const b = V2.books?.[id];
-  if (b) { const u = b.open.reduce((s, p) => s + unrealOf(p).u, 0); return `<br><b style="color:#f5c56b">權益 ${usd(b.usd + u)}</b>｜持倉 ${b.open.length}・掛單 ${b.orders.filter(o => !o.done).length}・已結束 ${b.stats?.n || 0} 筆<br><span style="color:#7d8bad;font-size:12px">下方交易終端已切到這個子帳戶</span>`; }
+  if (b) { const u = b.open.reduce((s, p) => s + unrealOf(p).u, 0); return `<br><b style="color:#f5c56b">權益 ${usd(b.usd + u)}</b>｜持倉 ${b.open.length}・掛單 ${b.orders.filter(o => !o.done).length}・已結束 ${b.stats?.n || 0} 筆<br><a href="#term" style="display:inline-block;margin-top:6px;pointer-events:auto">打開交易終端看這個帳戶 →</a>`; }
   if (id === "ceo" && I2?.ceo) return `<br><b style="color:#f5c56b">最新裁決：</b>${esc((I2.ceo.text || "").slice(0, 120))}…`;
   return "";
 }
 function resize() { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); composer.setSize(w, h); bloom.setSize(w * 0.6, h * 0.6); camera.aspect = w / h; camera.updateProjectionMatrix(); }
-camera.position.set(0, mobile ? 6.4 : 5.6, mobile ? 15 : 11);
+{ const asp = stage.clientWidth / stage.clientHeight; camera.position.set(0, asp < 0.8 ? 7.5 : 5.6, asp < 0.8 ? 21 : asp < 1.2 ? 15 : 11); }
 addEventListener("resize", resize); resize();
 const clock = new THREE.Clock(); let visible = true, lastBig = 0, lastDesk = 0, lastTape = 0;
 new IntersectionObserver(es => { visible = es[0].isIntersecting; }).observe(stage);
 document.addEventListener("visibilitychange", () => { visible = !document.hidden; });
 (function loop() {
-  requestAnimationFrame(loop); if (!visible) return;
+  requestAnimationFrame(loop); if (!visible || pageOpen) return;
   const t = clock.getElapsedTime(), now = performance.now();
   const az = controls.getAzimuthalAngle(); if (controls.autoRotate && Math.abs(az) > 0.75) controls.autoRotateSpeed = -Math.sign(az) * 0.35;
   for (const P of people) { const u = P.userData; u.arms.forEach((a, k) => { a.rotation.x = Math.max(0, Math.sin(t * 11 + u.ph + k * 2.1)) * 0.09 * (0.5 + 0.5 * Math.sin(t * 0.7 + u.ph)); }); u.headG.rotation.y = Math.sin(t * 0.35 + u.ph) * 0.45; u.headG.rotation.x = Math.sin(t * 0.5 + u.ph) * 0.06; u.torso.rotation.y = Math.sin(t * 0.25 + u.ph) * 0.08; }
