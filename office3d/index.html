@@ -74,6 +74,9 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px 16px}
   <h2>💰 四個子帳戶 <span class="tag" id="upd">讀取中…</span></h2>
   <div class="grid" id="books"></div>
 
+  <h2>🔬 回測預期 vs 實際 <span class="tag">同一套規則重播過去兩年（第六十七輪）</span></h2>
+  <div id="bt"></div>
+
   <h2>📈 下單模擬器 <span class="tag">雲端每 5 分鐘更新一次</span></h2>
   <div class="tabs" id="bookTabs" role="tablist"></div>
   <div class="sim">
@@ -325,6 +328,12 @@ function render3d() {
   updScreen(screens.hedge, [{ t: "套保員", s: 44, c: "#7fffd4" }, { t: hedges ? `保護中 ${hedges} 張` : "待命", s: 38 }], { border: "#7fffd4" });
   setCoins(V2.alts);
 }
+async function loadBT() {
+  try {
+    const r = await fetch("../lab/results67.json?t=" + Date.now()); if (!r.ok) throw 0; const R = await r.json();
+    $("bt").innerHTML = `<div class="tw"><table><thead><tr><th>子帳戶</th><th>回測判定</th><th>回測筆數</th><th>回測勝率</th><th>回測平均每筆</th><th>回測兩年後（本金 2,500）</th><th>實際筆數</th><th>實際平均每筆</th><th>實際權益</th></tr></thead><tbody>${BOOKS.map(([k, nm]) => { const b = R.books[k], v = V2?.books?.[k]; if (!b) return ""; const m = b.main; return `<tr><td><b>${nm}</b></td><td class="${b.verdict === "合格" ? "up" : "dn"}">${esc(b.verdict)}</td><td>${m.all.n}</td><td>${m.all.win}%</td><td class="${sgn(m.all.avgR)}">${m.all.avgR > 0 ? "+" : ""}${m.all.avgR}R</td><td class="${sgn(m.usd - 2500)}">${usd(m.usd)}</td><td>${v?.stats?.n ?? 0}</td><td class="${sgn(v?.stats?.avgR)}">${v?.stats?.avgR == null ? "—" : (v.stats.avgR > 0 ? "+" : "") + v.stats.avgR + "R"}</td><td>${usd(v?.equity ?? v?.usd)}</td></tr>`; }).join("")}</tbody></table></div><p style="font-size:13px;color:#8e9cc0;line-height:1.7">回測用 1 小時 K 判斷成交（實盤用 15 分 K）、沒有回測套保、沒算資金費率。不合格的子帳戶照董事長指示仍會跑虛擬單，用實際成績再判一次。</p>`;
+  } catch (e) { $("bt").innerHTML = `<div class="card"><span class="nm">第六十七輪回測在雲端跑，約 20 分鐘後出結果。</span></div>`; }
+}
 async function load() {
   try {
     const [a, b] = await Promise.all([fetch("../v2.json?t=" + Date.now()).then(r => r.ok ? r.json() : null), fetch("../intel2.json?t=" + Date.now()).then(r => r.ok ? r.json() : null)]);
@@ -340,7 +349,7 @@ async function load() {
     renderIntel();
   } catch (e) { $("upd").textContent = "讀取失敗，稍後自動重試"; console.log(e); }
 }
-load(); setInterval(load, 60000);
+load().then(loadBT); setInterval(() => load().then(loadBT), 60000);
 </script>
 </body>
 </html>
