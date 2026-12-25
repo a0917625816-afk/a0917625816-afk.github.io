@@ -135,6 +135,13 @@ body{padding-bottom:0}
 .hint{bottom:74px}#tip{bottom:74px}
 .dock{justify-content:flex-start}@media (min-width:1100px){.dock{justify-content:center}}
 footer{display:none}
+
+.flowtop{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.flowtop div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}.flowtop span{font-size:12px;color:var(--mut)}.flowtop b{display:block;font-size:18px;font-family:var(--mono)}
+.sbar{position:relative;width:120px;height:8px;background:#1a2440;border-radius:4px;display:inline-block;vertical-align:middle;margin-right:8px}.sbar i{position:absolute;top:0;bottom:0;border-radius:4px}.sbar::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:#4a5a85}
+.tapes{display:grid;grid-template-columns:1.4fr 1fr;gap:12px}@media (max-width:760px){.tapes{grid-template-columns:1fr}}
+.tapes .log{max-height:340px;font-family:var(--mono);font-size:12.5px}
+.hot{background:#f5c56b22;color:var(--gold);border-radius:4px;padding:0 6px;font-size:11px;margin-left:4px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
@@ -184,6 +191,20 @@ footer{display:none}
   </div>
 
   </section>
+  <section class="page" data-page="whale" hidden>
+  <h2>🐋 主力雷達 <span class="tag" id="flowUpd">自製偵測：量能＋主動買賣＋未平倉＋大戶多空比＋大單</span></h2>
+  <div class="flowtop" id="flowTop"></div>
+  <div id="flowTable"></div>
+  <h2 style="font-size:16px">⚡ 大單與爆倉即時帶 <span class="tag">打開這一頁時才連線；只列大於門檻的主動成交</span></h2>
+  <div class="tapes"><div class="log" id="tapeBig"></div><div class="log" id="tapeSum"></div></div>
+  <div class="card rules" style="margin-top:14px">
+    <p><b>怎麼看</b>：<b>主力分數</b> −100～+100，正＝主動買盤強、大戶加多、新多單進場；負相反。±35 以上才算有方向。</p>
+    <p><b>量能倍數</b>＝最近一根 15 分 K 的成交額 ÷ 前 20 根平均，2.5 倍以上算爆量。<b>主動買賣</b>＝近 1 小時吃單方向（市價買−市價賣）佔成交額的比例。</p>
+    <p><b>未平倉＋價格</b>四種狀態：價漲倉增＝新多進場；價跌倉增＝新空進場；價漲倉減＝空單回補（軋空）；價跌倉減＝多單平倉。</p>
+    <p><b>大戶 vs 散戶</b>：大戶是幣安持倉前 20% 的帳戶。大戶多單比例比散戶高、而且還在加，通常是主力偏多。</p>
+    <p><b>老實說</b>：這套還沒通過回測，目前<b>只偵測、不干預下單</b>。機器人每筆成交都會把當下的主力讀數記下來，累積 30 筆以上再比「順主力」和「逆主力」的成績，有差才拿來當過濾條件。數據來自幣安合約，小幣在別家的主力動作看不到。</p>
+  </div>
+  </section>
   <section class="page" data-page="bt" hidden>
   <h2>🔬 回測預期 vs 實際 <span class="tag">同一套規則重播過去兩年（第六十七輪）</span></h2>
   <div id="bt"></div>
@@ -225,7 +246,7 @@ footer{display:none}
 
   </section>
 </main>
-<nav class="dock" id="dock" aria-label="分頁"><button data-go="">🏢 辦公室</button><button data-go="books">💰 子帳戶</button><button data-go="term">📈 交易終端</button><button data-go="bt">🔬 回測對照</button><button data-go="ceo">👑 CEO 裁決</button><button data-go="deb">⚔️ 多空辯論</button><button data-go="plug">🧩 外掛收集</button><button data-go="log">🛰️ 動態紀錄</button><button data-go="rules">📘 規則</button></nav>
+<nav class="dock" id="dock" aria-label="分頁"><button data-go="">🏢 辦公室</button><button data-go="books">💰 子帳戶</button><button data-go="term">📈 交易終端</button><button data-go="whale">🐋 主力雷達</button><button data-go="bt">🔬 回測對照</button><button data-go="ceo">👑 CEO 裁決</button><button data-go="deb">⚔️ 多空辯論</button><button data-go="plug">🧩 外掛收集</button><button data-go="log">🛰️ 動態紀錄</button><button data-go="rules">📘 規則</button></nav>
 <footer>全部是虛擬單，不是投資建議。下單判斷：BingX 公開行情；網頁即時行情：幣安合約公開行情。</footer>
 
 <script type="module">
@@ -280,11 +301,14 @@ function openWS(kind, streams) {
 function connectWS() {
   const sym = T.sym.toLowerCase() + "usdt", has = !LIVE.nob.has(T.sym);
   const mk = ["!miniTicker@arr", "btcusdt@kline_15m"]; if (has && !(T.sym === "BTC" && T.iv === "15m")) mk.push(`${sym}@kline_${T.iv}`);
+  if (curPage() === "whale") { mk.push("!forceOrder@arr"); for (const b of flowCoins().slice(0, 8)) mk.push(b.toLowerCase() + "usdt@aggTrade"); }
   openWS("market", mk); openWS("public", has ? [`${sym}@depth20@500ms`] : []);
 }
 function onWS(ev) {
   const m = JSON.parse(ev.data), s = m.stream, d = m.data; if (!s || !d) return;
   if (s === "!miniTicker@arr") { for (const x of d) if (x.s.endsWith("USDT")) { const b = x.s.slice(0, -4); LIVE.px[b] = +x.c; LIVE.chg[b] = (+x.c / +x.o - 1) * 100; LIVE.hi[b] = +x.h; LIVE.lo[b] = +x.l; LIVE.qv[b] = +x.q; } tickUI(); return; }
+  if (s.endsWith("@aggTrade")) { onAgg(d); return; }
+  if (s === "!forceOrder@arr") { onLiq(d.o); return; }
   if (s.includes("@kline_")) { const k = d.k, b = k.s.slice(0, -4), iv = k.i, bar = [k.t, +k.o, +k.h, +k.l, +k.c, +k.q]; const arr = LIVE.kl[klKey(b, iv)]; if (arr) { if (arr.length && arr.at(-1)[0] === bar[0]) arr[arr.length - 1] = bar; else if (!arr.length || bar[0] > arr.at(-1)[0]) arr.push(bar); } LIVE.px[b] = bar[4]; if (b === T.sym && iv === T.iv) chartTick(bar); bigDirty = true; tickUI(); return; }
   if (s.includes("@depth")) { if (!s.startsWith(T.sym.toLowerCase() + "usdt")) return; LIVE.book = { a: d.a.slice(0, 12).map(x => [+x[0], +x[1]]), b: d.b.slice(0, 12).map(x => [+x[0], +x[1]]) }; obDirty = true; }
 }
@@ -357,7 +381,8 @@ function renderMk() {
 }
 function renderHead() {
   const b = T.sym, m = markOf(b), c = LIVE.chg[b];
-  $("chHead").innerHTML = `<span class="sym">${b}USDT<small>永續合約</small></span><span class="last num ${sgn(c)}" id="hLast">${px(m)}</span><span class="st keep">24 小時漲跌<b class="${sgn(c)}" id="hChg">${pct(c)}</b></span><span class="st">24 小時最高<b id="hHi">${px(LIVE.hi[b])}</b></span><span class="st">24 小時最低<b id="hLo">${px(LIVE.lo[b])}</b></span><span class="st">24 小時成交額<b id="hQv">${qvf(LIVE.qv[b])}</b></span>`;
+  $("chHead").innerHTML = `<span class="sym">${b}USDT<small>永續合約</small></span><span class="last num ${sgn(c)}" id="hLast">${px(m)}</span><span class="st keep">24 小時漲跌<b class="${sgn(c)}" id="hChg">${pct(c)}</b></span><span class="st">24 小時最高<b id="hHi">${px(LIVE.hi[b])}</b></span><span class="st">24 小時最低<b id="hLo">${px(LIVE.lo[b])}</b></span><span class="st">24 小時成交額<b id="hQv">${qvf(LIVE.qv[b])}</b></span><span class="st keep">主力<b class="${flowLabel(FLOW.d[b])[1]}">${FLOW.d[b] ? (FLOW.d[b].score > 0 ? "+" : "") + FLOW.d[b].score + " " + flowLabel(FLOW.d[b])[0] : "—"}</b></span>`;
+  if (!FLOW.d[b] && !LIVE.nob.has(b) && !renderHead.req?.[b]) { (renderHead.req ||= {})[b] = 1; flowOf(b).then(f => { if (f) { FLOW.d[b] = f; if (T.sym === b) renderHead(); } }); }
 }
 function renderOB() {
   const B = LIVE.nob.has(T.sym) ? null : LIVE.book; $("obSrc").textContent = B ? "即時・幣安合約" : "此幣無即時盤口";
@@ -397,7 +422,7 @@ function renderBottom() {
   let h = "";
   if (T.tab === "pos") h = O.length ? O.map(p => posCard(p)).join("") : `<div class="empty">目前沒有持倉。掛單在等插針，價格刺到委託價才會成交。</div>`;
   if (T.tab === "ord") h = R.length ? `<div class="tw"><table><thead><tr><th>委託時間</th><th>合約</th><th>子帳戶</th><th>類型</th><th>方向</th><th>委託價</th><th>現價</th><th>距離</th><th>數量</th><th>槓桿</th><th>保證金</th><th>止損</th><th>斐波</th><th>到期</th></tr></thead><tbody>${R.sort((a, b) => b.t0 - a.t0).map(o => { const bk = V2.books[o.bk], q = bk.usd * 0.02 / (o.price * bk.stopPct), m = markOf(o.base); return `<tr class="clk" data-sym="${o.base}"><td class="num">${tw(o.t0)}</td><td><b>${o.base}USDT</b> 永續</td><td style="color:${BCOL[o.bk]}">${BOOKS.find(b => b[0] === o.bk)[1]}</td><td>限價</td><td><span class="tg ${o.side === "long" ? "l" : "s"}">${o.side === "long" ? "開多" : "開空"}</span></td><td class="num">${px(o.price)}</td><td class="num" data-px="${o.base}">${px(m)}</td><td class="num">${m ? pct((o.price / m - 1) * 100) : "—"}</td><td class="num">${qf(q)}</td><td>逐倉 ${bk.lev}x</td><td class="num">${usd(q * o.price / bk.lev)}</td><td class="num dn">${px(o.stopPreview)}</td><td>${esc(o.fib)}</td><td class="num">${tw(o.expires)}</td></tr>`; }).join("")}</tbody></table></div>` : `<div class="empty">目前沒有委託。沒有斐波和 SNR 重疊的位置時就不掛。</div>`;
-  if (T.tab === "his") h = C.length ? `<div class="tw"><table><thead><tr><th>平倉時間</th><th>合約</th><th>子帳戶</th><th>方向</th><th>類型</th><th>開倉價</th><th>平倉價</th><th>持倉時間</th><th>原因</th><th>R</th><th>已實現盈虧</th><th>子帳戶餘額</th></tr></thead><tbody>${C.map(c => `<tr class="clk" data-sym="${c.base}"><td class="num">${tw(c.tx)}</td><td><b>${c.base}USDT</b> 永續</td><td style="color:${BCOL[c.bk]}">${BOOKS.find(b => b[0] === c.bk)[1]}</td><td><span class="tg ${c.side === "long" ? "l" : "s"}">${c.side === "long" ? "多" : "空"} ${c.lev || V2.books[c.bk].lev}x</span></td><td>${esc(c.kind)}</td><td class="num">${px(c.e)}</td><td class="num">${px(c.x)}</td><td>${dur(c.tx - c.t)}</td><td>${esc(c.why)}</td><td class="num ${sgn(c.R)}">${c.R > 0 ? "+" : ""}${c.R}R</td><td class="num ${sgn(c.pnl)}"><b>${pm(c.pnl)}</b></td><td class="num">${usd(c.bal)}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">還沒有結束的單。</div>`;
+  if (T.tab === "his") h = C.length ? `<div class="tw"><table><thead><tr><th>平倉時間</th><th>合約</th><th>子帳戶</th><th>方向</th><th>類型</th><th>開倉價</th><th>平倉價</th><th>持倉時間</th><th>原因</th><th>R</th><th>已實現盈虧</th><th>子帳戶餘額</th><th>成交時主力</th></tr></thead><tbody>${C.map(c => `<tr class="clk" data-sym="${c.base}"><td class="num">${tw(c.tx)}</td><td><b>${c.base}USDT</b> 永續</td><td style="color:${BCOL[c.bk]}">${BOOKS.find(b => b[0] === c.bk)[1]}</td><td><span class="tg ${c.side === "long" ? "l" : "s"}">${c.side === "long" ? "多" : "空"} ${c.lev || V2.books[c.bk].lev}x</span></td><td>${esc(c.kind)}</td><td class="num">${px(c.e)}</td><td class="num">${px(c.x)}</td><td>${dur(c.tx - c.t)}</td><td>${esc(c.why)}</td><td class="num ${sgn(c.R)}">${c.R > 0 ? "+" : ""}${c.R}R</td><td class="num ${sgn(c.pnl)}"><b>${pm(c.pnl)}</b></td><td class="num">${usd(c.bal)}</td><td class="num">${c.flow?.score != null ? (c.flow.score > 0 ? "+" : "") + c.flow.score + ((c.side === "long") === (c.flow.score > 0) ? "（順）" : "（逆）") : c.flow?.rvol != null ? "量 " + c.flow.rvol + " 倍" : "—"}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">還沒有結束的單。</div>`;
   if (T.tab === "key") { const W = booksSel().flatMap(k => (V2.books[k].watch || []).map(w => ({ ...w, bk: k }))); h = W.length ? `<div class="tw"><table><thead><tr><th>合約</th><th>子帳戶</th><th>現價</th><th>SNR 關鍵位（新鮮、未被碰過）</th><th>重疊掛單</th></tr></thead><tbody>${W.map(w => `<tr class="clk" data-sym="${w.base}"><td><b>${w.base}USDT</b></td><td style="color:${BCOL[w.bk]}">${BOOKS.find(b => b[0] === w.bk)[1]}</td><td class="num" data-px="${w.base}">${px(markOf(w.base) ?? w.last)}</td><td style="white-space:normal">${[...new Map(w.keys.map(k => [k.p, k])).values()].map(k => `<span class="pill ${k.kind === "sup" ? "on" : "warn"}">${k.kind === "sup" ? "支撐" : "壓力"} ${px(k.p)}</span>`).join("") || "—"}</td><td>${w.setups}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">還在讀取關鍵位。</div>`; }
   $("bbody").innerHTML = h;
 }
@@ -425,6 +450,7 @@ function tickUI() {
 setInterval(() => { if (obDirty) { obDirty = false; renderOB(); } }, 700);
 function selectSym(b) { if (!b || b === T.sym) return; T.sym = b; T.tk = 0; LIVE.book = null; renderMk(); renderTicket(); loadChart(); if (pageOpen) document.querySelector(".chartw").scrollIntoView({ behavior: "smooth", block: "nearest" }); }
 $("mk").addEventListener("click", e => selectSym(e.target.closest("button")?.dataset.sym));
+$("flowTable").addEventListener("click", e => { const el = e.target.closest("[data-sym]"); if (el) { const b = el.dataset.sym; location.hash = "term"; setTimeout(() => selectSym(b), 60); } });
 $("bbody").addEventListener("click", e => { const el = e.target.closest("[data-sym]"); if (el) selectSym(el.dataset.sym); });
 $("btabs").addEventListener("click", e => { const k = e.target.closest("button")?.dataset.bt; if (k) { T.tab = k; renderBottom(); } });
 $("acctTabs").addEventListener("click", e => { const k = e.target.closest("button")?.dataset.acct; if (k) { T.acct = k; renderTerm(); } });
@@ -434,6 +460,81 @@ $("ivSeg").addEventListener("click", e => { const k = e.target.closest("button")
 function renderTerm() { renderAcct(); renderMk(); renderTicket(); renderBottom(); overlays(); }
 
 
+
+// ───────── 主力雷達（自製） ─────────
+const FLOW = { d: {}, tape: [], sum: {}, cur: null, t: 0, busy: false }, FAPI = "https://fapi.binance.com";
+const jget = u => fetch(u).then(r => r.ok ? r.json() : null).catch(() => null);
+const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
+function scoreFlow(k, oi, top, glob) {
+  const C = k.slice(0, -1); if (C.length < 24) return null;
+  const last = C.at(-1), prev = C.slice(-21, -1), avg = prev.reduce((s, x) => s + +x[7], 0) / prev.length;
+  const h = C.slice(-4), vol = h.reduce((s, x) => s + +x[7], 0), buy = h.reduce((s, x) => s + +x[10], 0);
+  const f = { rvol: avg ? +(+last[7] / avg).toFixed(2) : null, delta: vol ? +((2 * buy - vol) / vol * 100).toFixed(1) : 0, pchg: +((+last[4] / +C.at(-5)[4] - 1) * 100).toFixed(2), oiChg: null, topL: null, topChg: null, globL: null };
+  if (oi && oi.length >= 5) f.oiChg = +((+oi.at(-1).sumOpenInterest / +oi.at(-5).sumOpenInterest - 1) * 100).toFixed(2);
+  if (top && top.length >= 5) { f.topL = +(+top.at(-1).longAccount * 100).toFixed(1); f.topChg = +(f.topL - +top.at(-5).longAccount * 100).toFixed(2); }
+  if (glob && glob.length) f.globL = +(+glob.at(-1).longAccount * 100).toFixed(1);
+  const sg = Math.sign(f.pchg), mv = Math.abs(f.pchg) >= 0.3;
+  let sc = clampN(f.delta / 15, -1, 1) * 35;
+  if (f.oiChg != null && mv) sc += f.oiChg >= 0.5 ? sg * 25 : f.oiChg <= -0.5 ? sg * 8 : 0;
+  if (f.topChg != null) sc += clampN(f.topChg / 1.5, -1, 1) * 20;
+  if (f.topL != null && f.globL != null) sc += clampN((f.topL - f.globL) / 10, -1, 1) * 10;
+  f.score = Math.round(clampN(sc * clampN(0.7 + 0.15 * (f.rvol || 1), 0.7, 1.25), -100, 100));
+  f.state = !mv || f.oiChg == null || Math.abs(f.oiChg) < 0.5 ? "盤整" : f.oiChg > 0 ? (sg > 0 ? "新多進場" : "新空進場") : (sg > 0 ? "空單回補" : "多單平倉");
+  return f;
+}
+async function flowOf(b) {
+  if (LIVE.nob.has(b)) return null; const sy = b + "USDT";
+  const [k, oi, top, glob, pr] = await Promise.all([jget(`${FAPI}/fapi/v1/klines?symbol=${sy}&interval=15m&limit=30`), jget(`${FAPI}/futures/data/openInterestHist?symbol=${sy}&period=15m&limit=30`), jget(`${FAPI}/futures/data/topLongShortPositionRatio?symbol=${sy}&period=15m&limit=30`), jget(`${FAPI}/futures/data/globalLongShortAccountRatio?symbol=${sy}&period=15m&limit=30`), jget(`${FAPI}/fapi/v1/premiumIndex?symbol=${sy}`)]);
+  if (!Array.isArray(k)) return null; const f = scoreFlow(k, oi, top, glob); if (f) { f.fund = pr ? +(+pr.lastFundingRate * 100).toFixed(4) : null; f.at = Date.now(); } return f;
+}
+function flowCoins() {
+  if (!V2) return ["BTC"]; const mine = new Set(["BTC"]);
+  for (const [k] of BOOKS) { V2.books[k].open.forEach(p => mine.add(p.base)); V2.books[k].orders.filter(o => !o.done).forEach(o => mine.add(o.base)); }
+  return [...new Set([...mine, ...(V2.alts || [])])].filter(b => !LIVE.nob.has(b)).slice(0, 16);
+}
+const curPage = () => location.hash.slice(1);
+async function loadFlow(all) {
+  if (FLOW.busy) return; FLOW.busy = true;
+  try { const list = all ? flowCoins() : ["BTC"]; for (let i = 0; i < list.length; i += 4) { await Promise.all(list.slice(i, i + 4).map(async b => { const f = await flowOf(b); if (f) FLOW.d[b] = f; })); if (curPage() === "whale") renderFlow(); } FLOW.t = Date.now(); bigDirty = true; renderHead(); }
+  finally { FLOW.busy = false; }
+}
+const flowLabel = f => !f ? ["—", ""] : f.score >= 35 ? ["主力偏多", "up"] : f.score <= -35 ? ["主力偏空", "dn"] : ["中性", ""];
+function myOrdersOn(b) {
+  if (!V2) return { txt: "—", dir: 0 }; let L = 0, S = 0, pl = 0, ps = 0;
+  for (const [k] of BOOKS) { for (const p of V2.books[k].open) if (p.base === b) p.side === "long" ? pl++ : ps++; for (const o of V2.books[k].orders) if (!o.done && o.base === b) o.side === "long" ? L++ : S++; }
+  const t = []; if (pl) t.push(`持多 ${pl}`); if (ps) t.push(`持空 ${ps}`); if (L) t.push(`掛多 ${L}`); if (S) t.push(`掛空 ${S}`);
+  return { txt: t.join("・") || "—", dir: Math.sign(pl + L - ps - S) };
+}
+function renderFlow() {
+  const list = flowCoins().filter(b => FLOW.d[b]), B = FLOW.d.BTC;
+  $("flowUpd").textContent = FLOW.t ? "更新：" + tw(FLOW.t) + "（每 90 秒）" : "讀取中…";
+  const hot = list.filter(b => FLOW.d[b].rvol >= 2.5), up = list.filter(b => FLOW.d[b].score >= 35), dn = list.filter(b => FLOW.d[b].score <= -35);
+  $("flowTop").innerHTML = `<div><span>比特幣主力分數</span><b class="${flowLabel(B)[1]}">${B ? (B.score > 0 ? "+" : "") + B.score + "　" + flowLabel(B)[0] : "—"}</b></div><div><span>比特幣狀態</span><b>${B ? B.state : "—"}</b></div><div><span>主力偏多的幣</span><b class="up">${up.join("、") || "無"}</b></div><div><span>主力偏空的幣</span><b class="dn">${dn.join("、") || "無"}</b></div><div><span>正在爆量</span><b style="color:var(--gold)">${hot.join("、") || "無"}</b></div>`;
+  if (!list.length) { $("flowTable").innerHTML = `<div class="empty">讀取主力數據中…</div>`; return; }
+  const sp = v => v == null ? "—" : pct(v);
+  $("flowTable").innerHTML = `<div class="tw"><table><thead><tr><th>合約</th><th>主力分數</th><th>判讀</th><th>狀態</th><th>量能倍數</th><th>主動買賣（1 時）</th><th>未平倉（1 時）</th><th>價格（1 時）</th><th>大戶多單佔比（1 時變化）</th><th>散戶多單佔比</th><th>資金費率</th><th>我們的單</th><th>順／逆主力</th></tr></thead><tbody>${list.sort((a, b) => Math.abs(FLOW.d[b].score) - Math.abs(FLOW.d[a].score)).map(b => { const f = FLOW.d[b], [lb, cl] = flowLabel(f), my = myOrdersOn(b), w = Math.abs(f.score) / 2; const agree = !my.dir || !cl ? "—" : (my.dir > 0) === (f.score > 0) ? '<span class="up">順主力</span>' : '<span class="dn">逆主力</span>';
+    return `<tr class="clk" data-sym="${b}"><td><b>${b}USDT</b></td><td><span class="sbar"><i style="${f.score >= 0 ? `left:50%;width:${w}%;background:var(--up)` : `right:50%;width:${w}%;background:var(--dn)`}"></i></span><span class="num ${cl}">${f.score > 0 ? "+" : ""}${f.score}</span></td><td class="${cl}"><b>${lb}</b></td><td>${f.state}</td><td class="num">${f.rvol ?? "—"} 倍${f.rvol >= 2.5 ? '<span class="hot">爆量</span>' : ""}</td><td class="num ${sgn(f.delta)}">${sp(f.delta)}</td><td class="num ${sgn(f.oiChg)}">${sp(f.oiChg)}</td><td class="num ${sgn(f.pchg)}">${sp(f.pchg)}</td><td class="num">${f.topL ?? "—"}%（<span class="${sgn(f.topChg)}">${f.topChg == null ? "—" : (f.topChg > 0 ? "+" : "") + f.topChg}</span>）</td><td class="num">${f.globL ?? "—"}%</td><td class="num ${sgn(f.fund)}">${f.fund == null ? "—" : f.fund + "%"}</td><td>${my.txt}</td><td>${agree}</td></tr>`; }).join("")}</tbody></table></div>`;
+  renderTape();
+}
+function bigThr(b) { return clampN((LIVE.qv[b] || 5e7) * 2e-5, 30000, 500000); }
+function pushTape(x) { FLOW.tape.unshift(x); FLOW.tape.length = Math.min(FLOW.tape.length, 80); const s = FLOW.sum[x.b] || (FLOW.sum[x.b] = { buy: 0, sell: 0, n: 0 }); if (x.liq) return tapeDirty = true; x.buy ? s.buy += x.usd : s.sell += x.usd; s.n++; tapeDirty = true; }
+let tapeDirty = false;
+function onAgg(d) {
+  const b = d.s.slice(0, -4), buy = !d.m, usd = +d.p * +d.q, key = b + buy + d.T, c = FLOW.cur;
+  if (c && c.key === key) { c.usd += usd; c.p = +d.p; return; }
+  if (c && c.usd >= bigThr(c.b)) pushTape(c);
+  FLOW.cur = { key, b, buy, usd, p: +d.p, t: d.T };
+}
+function onLiq(o) { const b = o.s.endsWith("USDT") ? o.s.slice(0, -4) : null, usd = +o.ap * +o.q; if (b && usd >= 10000) pushTape({ b, liq: 1, buy: o.S === "BUY", usd, p: +o.ap, t: o.T }); }
+const wan = v => v >= 1e6 ? (v / 1e6).toFixed(2) + " 百萬" : (v / 1e4).toFixed(1) + " 萬";
+function renderTape() {
+  $("tapeBig").innerHTML = FLOW.tape.length ? FLOW.tape.map(x => `<div><time>${new Date(x.t).toLocaleTimeString("zh-TW", { timeZone: "Asia/Taipei", hour12: false })}</time><b>${x.b}</b>　${x.liq ? `<span style="color:var(--gold)">爆倉・${x.buy ? "空單被強平" : "多單被強平"}</span>` : `<span class="${x.buy ? "up" : "dn"}">${x.buy ? "大單買進" : "大單賣出"}</span>`}　${wan(x.usd)} 美元 @${px(x.p)}</div>`).join("") : "等待大單…（比特幣門檻約 30～50 萬美元一筆，小幣 3 萬美元起）";
+  const rows = Object.entries(FLOW.sum).filter(([, s]) => s.n).sort((a, b) => (b[1].buy + b[1].sell) - (a[1].buy + a[1].sell));
+  $("tapeSum").innerHTML = rows.length ? `<div style="color:var(--mut)">本次開頁以來的大單累計</div>` + rows.map(([b, s]) => `<div><b>${b}</b>　買 <span class="up">${wan(s.buy)}</span>　賣 <span class="dn">${wan(s.sell)}</span>　淨 <span class="${sgn(s.buy - s.sell)}">${s.buy >= s.sell ? "+" : "−"}${wan(Math.abs(s.buy - s.sell))}</span></div>`).join("") : "大單累計會出現在這裡";
+}
+setInterval(() => { if (tapeDirty && curPage() === "whale") { tapeDirty = false; renderTape(); } }, 800);
+setInterval(() => { if (document.hidden) return; if (curPage() === "whale") { if (Date.now() - FLOW.t > 85000) loadFlow(true); } else if (Date.now() - FLOW.t > 175000) loadFlow(false); }, 10000);
+
 // ───────── 分頁 ─────────
 let pageOpen = false;
 function route() {
@@ -442,6 +543,7 @@ function route() {
   $("pages").hidden = !pg; pageOpen = !!pg;
   document.querySelectorAll("#dock button").forEach(b => { if ((b.dataset.go || "") === (pg ? id : "")) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
   $("pgTitle").textContent = pg ? document.querySelector(`#dock button[data-go="${id}"]`).textContent : "";
+  if (V2) connectWS(); if (id === "whale") { renderFlow(); loadFlow(true); }
   if (pg) { $("pages").scrollTop = 0; if (id === "term" && chart) setTimeout(() => chart.timeScale().scrollToRealTime(), 50); }
 }
 $("dock").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; const g = b.dataset.go || ""; if (g) location.hash = g; else history.replaceState(null, "", location.pathname + location.search), route(); });
@@ -527,6 +629,7 @@ function drawBig() {
   g.font = `600 40px ${MONO}`; g.fillText(pct(ch), 1990, 86); g.textAlign = "left";
   if (LIVE.ok && Math.floor(performance.now() / 600) % 2) { g.fillStyle = "#ff3b5c"; g.beginPath(); g.arc(1210, 70, 12, 0, 7); g.fill(); }
   g.fillStyle = "#ff3b5c"; g.font = `700 28px ${MONO}`; g.fillText("LIVE", 1232, 80);
+  { const f = FLOW.d.BTC; if (f) { const [lb, cl] = flowLabel(f); g.fillStyle = cl === "up" ? "#2ebd85" : cl === "dn" ? "#f6465d" : "#cfd8f2"; g.font = `700 32px ${FONT}`; g.fillText(`主力 ${f.score > 0 ? "+" : ""}${f.score}　${lb}・${f.state}`, 800, 82); } }
   const lines = []; if (V2) { for (const k of BOOKS.map(b => b[0])) { const bk = V2.books[k]; for (const p of bk.open.filter(p => p.base === "BTC")) { lines.push({ p: p.e, c: "#f5c56b", t: `${BOOKS.find(b => b[0] === k)[1]} 開倉 ${p.side === "long" ? "多" : "空"}`, w: 3 }); lines.push({ p: p.stop, c: "#f6465d", t: "止損", dash: 1 }); (p.tp || []).forEach((t, i) => i >= p.hit && lines.push({ p: t, c: "#2ebd85", t: "TP" + (i + 1), dash: 1 })); } for (const o of bk.orders.filter(o => !o.done && o.base === "BTC")) lines.push({ p: o.price, c: "#3ee0ff", t: `${BOOKS.find(b => b[0] === k)[1]} 限價${o.side === "long" ? "接多" : "接空"} ${px(o.price)}`, dash: 1 }); } }
   const r = drawCandles(g, 30, 120, 1820, 700, arr, { n: 96, ma: 1, lines, lw: 3, fs: 26 });
   if (r) { g.font = `500 24px ${MONO}`; g.fillStyle = "#7d8bad"; for (let i = 0; i <= 5; i++) { const v = r.hi - (r.hi - r.lo) * i / 5; g.fillText(px(v), 1862, r.Y(v) + 8); } const yy = r.Y(last); g.fillStyle = ch >= 0 ? "#2ebd85" : "#f6465d"; g.fillRect(1852, yy - 20, 196, 40); g.fillStyle = "#fff"; g.font = `700 26px ${MONO}`; g.fillText(px(last), 1860, yy + 9); }
@@ -733,7 +836,7 @@ function renderIntel() {
   $("deb").innerHTML = side(I2?.bull, "bull", "🐂 多方") + side(I2?.bear, "bear", "🐻 空方");
   $("debDate").textContent = I2?.lastMeeting ? `最近一次：${I2.lastMeeting}` : "";
   const P = I2?.plugins || [];
-  $("plugins").innerHTML = P.length ? `<div class="tw"><table><thead><tr><th>名稱</th><th>來源</th><th>內容</th><th>狀態</th></tr></thead><tbody>${P.map(p => `<tr><td><b>${esc(p.name)}</b></td><td>${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">連結</a>` : "—"}</td><td style="white-space:normal;min-width:260px">${esc(p.note || "")}</td><td>${esc(p.status || "")}</td></tr>`).join("")}</tbody></table></div>` : `<div class="card"><span class="nm">外掛收集員每天會整理一批，合格的才採用。</span></div>`;
+  $("plugins").innerHTML = P.length ? `<div class="tw"><table><thead><tr><th>名稱</th><th>來源</th><th>內容</th><th>狀態</th></tr></thead><tbody>${P.map(p => `<tr><td><b>${esc(p.name)}</b></td><td>${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">連結</a>` : "—"}</td><td style="white-space:normal;min-width:260px">${esc(p.note || [p.rules, p.advice && "建議：" + p.advice].filter(Boolean).join("　") || "")}</td><td>${esc(p.status || "")}</td></tr>`).join("")}</tbody></table></div>` : `<div class="card"><span class="nm">外掛收集員每天會整理一批，合格的才採用。</span></div>`;
 }
 function renderTags() {
   if (!V2) return;
@@ -760,7 +863,7 @@ async function load() {
       V2 = a; $("upd").textContent = "機器人更新：" + tw(Date.parse(V2.updated));
       renderBooks(); renderTerm(); renderTags(); kpi();
       $("log").innerHTML = (V2.log || []).length ? V2.log.map(l => `<div><time>${tw(l.t)}</time>${esc(l.m)}</div>`).join("") : "等待第一筆動態…";
-      if (first) { first = false; await loadChart(); Promise.all([...new Set(ROLES.map(coinOfRole))].map(b => getKl(b, "15m"))).then(() => { drawDesks(); bigDirty = true; }); }
+      if (first) { first = false; loadFlow(curPage() === "whale"); await loadChart(); Promise.all([...new Set(ROLES.map(coinOfRole))].map(b => getKl(b, "15m"))).then(() => { drawDesks(); bigDirty = true; }); }
     } else { $("upd").textContent = "雲端帳戶第一次運算中，幾分鐘後再來看"; }
     renderIntel();
   } catch (e) { $("upd").textContent = "讀取失敗，稍後自動重試"; console.log(e); }

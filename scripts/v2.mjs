@@ -106,7 +106,7 @@ function closePos(bk, cfg, p, x, why, tx) {
   const pnl = p.realized + dir * (x - p.e) * p.qty * part - p.cost * p.e * p.qty; // 手續費在結束時一次扣（來回）
   bk.usd = +(bk.usd + pnl).toFixed(2); bk.peak = Math.max(bk.peak, bk.usd);
   const R = pnl / p.riskUsd;
-  bk.closed.unshift({ id: p.id, base: p.base, side: p.side, kind: p.kind || "主單", e: p.e, x: +x, stop0: p.stop0, tp: p.tp, t: p.t, tx, why, pnl: +pnl.toFixed(2), R: +R.toFixed(2), fib: p.fib, snr: p.snr, lev: cfg.lev, bal: bk.usd });
+  bk.closed.unshift({ id: p.id, base: p.base, side: p.side, kind: p.kind || "主單", e: p.e, x: +x, stop0: p.stop0, tp: p.tp, t: p.t, tx, why, pnl: +pnl.toFixed(2), R: +R.toFixed(2), fib: p.fib, snr: p.snr, lev: cfg.lev, bal: bk.usd, flow: p.flow || null });
   bk.closed = bk.closed.slice(0, 400);
   if (!p.kind) { bk.lossStreak = pnl < 0 ? bk.lossStreak + 1 : 0; }
   log(`${cfg.name}｜${p.base} ${p.side === "long" ? "多" : "空"}${p.kind ? "（" + p.kind + "）" : ""} ${why}：${pnl >= 0 ? "+" : ""}${pnl.toFixed(2)} 美元`);
@@ -208,6 +208,38 @@ const T = Object.values(st.books);
 st.total = { cap: 10000, usd: +T.reduce((s, b) => s + b.usd, 0).toFixed(2), equity: +T.reduce((s, b) => s + (b.equity ?? b.usd), 0).toFixed(2), open: T.reduce((s, b) => s + b.open.length, 0), orders: T.reduce((s, b) => s + b.orders.filter(o => !o.done).length, 0) };
 st.total.ret = +((st.total.equity / 10000 - 1) * 100).toFixed(2);
 st.btc = DATA.BTC && DATA.BTC["15m"] ? { last: DATA.BTC["15m"].at(-1).c, spark: (DATA.BTC["1h"] || []).slice(-72).map(b => +b.c.toFixed(1)) } : st.btc;
+// ───────── 主力偵測（自製）：量能倍數＋主動買賣＋未平倉＋大戶多空比 ─────────
+// 資料：幣安合約公開統計（免金鑰）。雲端連不到時只記量能倍數（用 BingX K 線算）。評分公式與網頁「主力雷達」相同。
+const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
+async function bget(url) { try { const r = await fetch(url, { headers: UA, signal: AbortSignal.timeout(5000) }); return r.ok ? await r.json() : null; } catch (e) { return null; } }
+function scoreFlow(k, oi, top, glob) {
+  const C = k.slice(0, -1); if (C.length < 24) return null;
+  const last = C.at(-1), prev = C.slice(-21, -1), avg = prev.reduce((s, x) => s + +x[7], 0) / prev.length;
+  const h = C.slice(-4), vol = h.reduce((s, x) => s + +x[7], 0), buy = h.reduce((s, x) => s + +x[10], 0);
+  const f = { rvol: avg ? +(+last[7] / avg).toFixed(2) : null, delta: vol ? +((2 * buy - vol) / vol * 100).toFixed(1) : 0, pchg: +((+last[4] / +C.at(-5)[4] - 1) * 100).toFixed(2), oiChg: null, topL: null, topChg: null, globL: null };
+  if (oi && oi.length >= 5) f.oiChg = +((+oi.at(-1).sumOpenInterest / +oi.at(-5).sumOpenInterest - 1) * 100).toFixed(2);
+  if (top && top.length >= 5) { f.topL = +(+top.at(-1).longAccount * 100).toFixed(1); f.topChg = +(f.topL - +top.at(-5).longAccount * 100).toFixed(2); }
+  if (glob && glob.length) f.globL = +(+glob.at(-1).longAccount * 100).toFixed(1);
+  const sg = Math.sign(f.pchg), mv = Math.abs(f.pchg) >= 0.3;
+  let sc = clampN(f.delta / 15, -1, 1) * 35;
+  if (f.oiChg != null && mv) sc += f.oiChg >= 0.5 ? sg * 25 : f.oiChg <= -0.5 ? sg * 8 : 0;
+  if (f.topChg != null) sc += clampN(f.topChg / 1.5, -1, 1) * 20;
+  if (f.topL != null && f.globL != null) sc += clampN((f.topL - f.globL) / 10, -1, 1) * 10;
+  f.score = Math.round(clampN(sc * clampN(0.7 + 0.15 * (f.rvol || 1), 0.7, 1.25), -100, 100));
+  f.state = !mv || f.oiChg == null || Math.abs(f.oiChg) < 0.5 ? "盤整" : f.oiChg > 0 ? (sg > 0 ? "新多進場" : "新空進場") : (sg > 0 ? "空單回補" : "多單平倉");
+  return f;
+}
+async function flowOf(base) {
+  const F = "https://fapi.binance.com", sy = base + "USDT";
+  const [k, oi, top, glob] = await Promise.all([bget(`${F}/fapi/v1/klines?symbol=${sy}&interval=15m&limit=30`), bget(`${F}/futures/data/openInterestHist?symbol=${sy}&period=15m&limit=30`), bget(`${F}/futures/data/topLongShortPositionRatio?symbol=${sy}&period=15m&limit=30`), bget(`${F}/futures/data/globalLongShortAccountRatio?symbol=${sy}&period=15m&limit=30`)]);
+  return Array.isArray(k) ? scoreFlow(k, oi, top, glob) : null;
+}
+function rvolOf(base, t) { const B = (DATA[base] && DATA[base]["15m"]) || [], i = B.findLastIndex(b => b.t <= t); if (i < 20) return null; const avg = B.slice(i - 20, i).reduce((s, b) => s + (b.v || 0), 0) / 20; return avg ? +((B[i].v || 0) / avg).toFixed(2) : null; }
+if (!process.env.MOCK) {
+  st.flowBTC = await flowOf("BTC"); st.flowSrc = st.flowBTC ? "幣安合約公開統計" : "雲端連不到幣安，只記量能倍數";
+  for (const bk of Object.values(st.books)) for (const p of bk.open) if (!p.flow && now - p.t < 2 * H1) { const f = await flowOf(p.base); p.flow = f ? { ...f, at: now } : { rvol: rvolOf(p.base, p.t), at: now }; }
+  console.log("主力快照", st.flowSrc, JSON.stringify(st.flowBTC));
+}
 st.alts = alts;
 st.log = st.log.slice(0, 120);
 st.updated = new Date(now).toISOString();
