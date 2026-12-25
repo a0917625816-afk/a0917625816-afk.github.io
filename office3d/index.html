@@ -216,6 +216,7 @@ const BCOL = { btcLong: "#ffb34d", btcShort: "#3ee0ff", altA: "#b98cff", altB: "
 const MAXH = { btcLong: 45 * 864e5, btcShort: 864e5, altA: 7 * 864e5, altB: 864e5 };
 const IVMS = { "15m": 9e5, "1h": 36e5, "4h": 144e5 };
 const TZ = 8 * 3600;
+const qvf = v => !v ? "—" : v >= 1e8 ? (v / 1e8).toFixed(1) + " 億" : (v / 1e6).toFixed(1) + " 百萬";
 
 let V2 = null, I2 = null, K2 = null;
 // ───────── 即時行情（幣安合約公開資料） ─────────
@@ -321,7 +322,7 @@ function renderMk() {
 }
 function renderHead() {
   const b = T.sym, m = markOf(b), c = LIVE.chg[b];
-  $("chHead").innerHTML = `<span class="sym">${b}USDT<small>永續合約</small></span><span class="last num ${sgn(c)}" id="hLast">${px(m)}</span><span class="st keep">24 小時漲跌<b class="${sgn(c)}" id="hChg">${pct(c)}</b></span><span class="st">24 小時最高<b id="hHi">${px(LIVE.hi[b])}</b></span><span class="st">24 小時最低<b id="hLo">${px(LIVE.lo[b])}</b></span><span class="st">24 小時成交額<b id="hQv">${LIVE.qv[b] ? (LIVE.qv[b] / 1e6).toFixed(1) + " 百萬" : "—"}</b></span>`;
+  $("chHead").innerHTML = `<span class="sym">${b}USDT<small>永續合約</small></span><span class="last num ${sgn(c)}" id="hLast">${px(m)}</span><span class="st keep">24 小時漲跌<b class="${sgn(c)}" id="hChg">${pct(c)}</b></span><span class="st">24 小時最高<b id="hHi">${px(LIVE.hi[b])}</b></span><span class="st">24 小時最低<b id="hLo">${px(LIVE.lo[b])}</b></span><span class="st">24 小時成交額<b id="hQv">${qvf(LIVE.qv[b])}</b></span>`;
 }
 function renderOB() {
   const B = LIVE.nob.has(T.sym) ? null : LIVE.book; $("obSrc").textContent = B ? "即時・幣安合約" : "此幣無即時盤口";
@@ -381,7 +382,7 @@ function tickUI() {
   requestAnimationFrame(() => { tickPend = false; if (!V2) return;
     document.querySelectorAll("[data-px]").forEach(el => { const v = markOf(el.dataset.px); if (v != null) el.textContent = px(v); });
     document.querySelectorAll("[data-chg]").forEach(el => { const v = LIVE.chg[el.dataset.chg]; el.textContent = pct(v); el.className = "c num " + sgn(v); });
-    const b = T.sym, hl = $("hLast"); if (hl) { hl.textContent = px(markOf(b)); hl.className = "last num " + sgn(LIVE.chg[b]); $("hChg").textContent = pct(LIVE.chg[b]); $("hChg").className = sgn(LIVE.chg[b]); $("hHi").textContent = px(LIVE.hi[b]); $("hLo").textContent = px(LIVE.lo[b]); $("hQv").textContent = LIVE.qv[b] ? (LIVE.qv[b] / 1e6).toFixed(1) + " 百萬" : "—"; }
+    const b = T.sym, hl = $("hLast"); if (hl) { hl.textContent = px(markOf(b)); hl.className = "last num " + sgn(LIVE.chg[b]); $("hChg").textContent = pct(LIVE.chg[b]); $("hChg").className = sgn(LIVE.chg[b]); $("hHi").textContent = px(LIVE.hi[b]); $("hLo").textContent = px(LIVE.lo[b]); $("hQv").textContent = qvf(LIVE.qv[b]); }
     for (const p of allOpen()) { const el = document.querySelector(`[data-u="${CSS.escape(p.id)}"]`); if (el) { const { u, roe } = unrealOf(p); el.className = "pnl " + sgn(u); el.innerHTML = `${pm(u)}<small>${pct(roe)}（報酬率）</small>`; } }
     tickAcct(); kpi(); if (obDirty) { obDirty = false; renderOB(); }
   });
