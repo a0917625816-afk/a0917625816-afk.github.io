@@ -231,22 +231,26 @@ async function getKl(base, iv) {
   try { const a = await restKl(base, iv); LIVE.kl[klKey(base, iv)] = a; return { a, src: "幣安合約即時" }; }
   catch (e) { const a = K2?.coins?.[base]?.[iv] || K2?.coins?.[base]?.["1h"] || []; LIVE.kl[klKey(base, iv)] = a.slice(); return { a, src: "BingX 雲端資料（5 分鐘更新）" }; }
 }
-let ws = null, wsKey = "", wsTimer = null;
+const WS = { market: { ws: null, key: "", timer: null }, public: { ws: null, key: "", timer: null } };
+function openWS(kind, streams) {
+  const S = WS[kind], key = streams.join("/"); if (!streams.length) { try { S.ws && S.ws.close(); } catch (e) {} S.key = ""; return; }
+  if (key === S.key && S.ws && S.ws.readyState <= 1) return; S.key = key;
+  try { S.ws && (S.ws.onclose = null, S.ws.close()); } catch (e) {}
+  const w = new WebSocket(`wss://fstream.binance.com/${kind}/stream?streams=${key}`); S.ws = w;
+  w.onopen = () => { if (kind === "market") { LIVE.ok = true; liveDot(); } };
+  w.onclose = () => { if (S.ws !== w) return; if (kind === "market") { LIVE.ok = false; liveDot(); } clearTimeout(S.timer); S.timer = setTimeout(() => { S.key = ""; openWS(kind, streams); }, 4000); };
+  w.onmessage = onWS;
+}
 function connectWS() {
-  const sym = T.sym.toLowerCase() + "usdt", streams = ["!miniTicker@arr", "btcusdt@kline_15m"];
-  if (!LIVE.nob.has(T.sym)) { streams.push(`${sym}@kline_${T.iv}`, `${sym}@depth20@500ms`); }
-  const key = streams.join("/"); if (key === wsKey && ws && ws.readyState <= 1) return; wsKey = key;
-  try { ws && ws.close(); } catch (e) {}
-  ws = new WebSocket("wss://fstream.binance.com/stream?streams=" + key);
-  ws.onopen = () => { LIVE.ok = true; liveDot(); };
-  ws.onclose = () => { LIVE.ok = false; liveDot(); clearTimeout(wsTimer); wsTimer = setTimeout(() => { wsKey = ""; connectWS(); }, 4000); };
-  ws.onerror = () => {};
-  ws.onmessage = ev => {
-    const m = JSON.parse(ev.data), s = m.stream, d = m.data;
-    if (s === "!miniTicker@arr") { for (const x of d) if (x.s.endsWith("USDT")) { const b = x.s.slice(0, -4); LIVE.px[b] = +x.c; LIVE.chg[b] = (+x.c / +x.o - 1) * 100; LIVE.hi[b] = +x.h; LIVE.lo[b] = +x.l; LIVE.qv[b] = +x.q; } tickUI(); return; }
-    if (s.includes("@kline_")) { const k = d.k, b = k.s.slice(0, -4), iv = k.i, bar = [k.t, +k.o, +k.h, +k.l, +k.c, +k.q]; const arr = LIVE.kl[klKey(b, iv)]; if (arr) { if (arr.length && arr.at(-1)[0] === bar[0]) arr[arr.length - 1] = bar; else if (!arr.length || bar[0] > arr.at(-1)[0]) arr.push(bar); } LIVE.px[b] = bar[4]; if (b === T.sym && iv === T.iv) chartTick(bar); bigDirty = true; return; }
-    if (s.includes("@depth")) { LIVE.book = { a: d.a.slice(0, 12).map(x => [+x[0], +x[1]]), b: d.b.slice(0, 12).map(x => [+x[0], +x[1]]) }; obDirty = true; }
-  };
+  const sym = T.sym.toLowerCase() + "usdt", has = !LIVE.nob.has(T.sym);
+  const mk = ["!miniTicker@arr", "btcusdt@kline_15m"]; if (has && !(T.sym === "BTC" && T.iv === "15m")) mk.push(`${sym}@kline_${T.iv}`);
+  openWS("market", mk); openWS("public", has ? [`${sym}@depth20@500ms`] : []);
+}
+function onWS(ev) {
+  const m = JSON.parse(ev.data), s = m.stream, d = m.data; if (!s || !d) return;
+  if (s === "!miniTicker@arr") { for (const x of d) if (x.s.endsWith("USDT")) { const b = x.s.slice(0, -4); LIVE.px[b] = +x.c; LIVE.chg[b] = (+x.c / +x.o - 1) * 100; LIVE.hi[b] = +x.h; LIVE.lo[b] = +x.l; LIVE.qv[b] = +x.q; } tickUI(); return; }
+  if (s.includes("@kline_")) { const k = d.k, b = k.s.slice(0, -4), iv = k.i, bar = [k.t, +k.o, +k.h, +k.l, +k.c, +k.q]; const arr = LIVE.kl[klKey(b, iv)]; if (arr) { if (arr.length && arr.at(-1)[0] === bar[0]) arr[arr.length - 1] = bar; else if (!arr.length || bar[0] > arr.at(-1)[0]) arr.push(bar); } LIVE.px[b] = bar[4]; if (b === T.sym && iv === T.iv) chartTick(bar); bigDirty = true; tickUI(); return; }
+  if (s.includes("@depth")) { if (!s.startsWith(T.sym.toLowerCase() + "usdt")) return; LIVE.book = { a: d.a.slice(0, 12).map(x => [+x[0], +x[1]]), b: d.b.slice(0, 12).map(x => [+x[0], +x[1]]) }; obDirty = true; }
 }
 function liveDot() { const el = $("liveDot"); el.className = "live" + (LIVE.ok ? " on" : ""); el.lastChild.textContent = LIVE.ok ? "即時行情連線中" : "重新連線…"; }
 const markOf = b => LIVE.px[b] ?? null;
