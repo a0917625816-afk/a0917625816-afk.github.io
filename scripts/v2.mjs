@@ -1,0 +1,215 @@
+// 新辦公室「插針獵人」帳戶（12/25 董事長指示，B 方案：跟舊系統並列）
+// 本金 10,000 美元，分四個子帳戶各 2,500：
+//   btcLong  比特幣長單：4h 關鍵位、價格止損 10%（A 式）、5 倍、最長抱 45 天、可套保
+//   btcShort 比特幣短單：1h 關鍵位、保證金止損 10%（B 式，10 倍＝價格 1%）、最長 1 天
+//   altA     小幣 A 式：1h 關鍵位、價格止損 10%、5 倍、最長 7 天
+//   altB     小幣 B 式：1h 關鍵位、保證金止損 10%（20 倍＝價格 0.5%）、最長 1 天
+// 進場：只用「SNR 收盤關鍵位」與「自家斐波數值」重疊的地方預掛限價單接插針。
+//   SNR：只看收盤（尖頂／尖底用收盤價），關鍵位＝收盤破尖頂的陽線開盤價（變支撐）／收盤破尖底的陰線開盤價（變壓力）；再加碰過 2 次以上的高低點群聚。
+//   斐波（自家數值）：1.13、1、0.886、0.786、0.618、0.559、0.5、0.322、0.277、0、−0.277、−0.322、−0.5、−0.559、−0.618。
+//     做多取最近波段低→高：回撤 0.5～0.886 與越過低點的延伸 −0.277～−0.618（插針最常到的位置）；做空鏡像。
+//   兩者距離 ≤0.3×ATR 才掛單，掛在 SNR 價位；離現價至少 0.5×ATR（等針，不追價）。
+// 出場：TP1＝1R 平 1/3 並把停損移到成本，TP2＝2R 再平 1/3，TP3＝3R 全平；到最長持有時間以收盤平倉。
+// 每筆風險＝子帳戶 2%（止損時賠 2%）；槓桿只決定保證金，強平價一定在止損外面。
+// 套保（只用在比特幣長單）：長單浮盈 ≥0.5R 時，價格碰到反向關鍵位並出現 15 分插針收回 → 開反向短單（主倉一半），
+//   停損＝針尖外 0.3×ATR(1h)，停利＝2 倍風險；主倉結束時套保單一起平；最多抱 3 天。
+// 熔斷：子帳戶連虧 5 筆或從最高點回落 20% → 停新單 3 天。
+// 成本：依成交額分級（≥20 億 U 0.14%、5–20 億 0.25%、1–5 億 0.40%、<1 億 0.70%，來回）。資金費率未計（長單抱很久時會有落差，網站會註明）。
+import fs from "node:fs/promises";
+import { atr, prep, levels as srLevels, fibAt } from "./ta-core.mjs";
+
+const FILE = "v2.json", M15 = 9e5, H1 = 36e5, H4 = 4 * H1, D1 = 864e5;
+const MOCK = process.env.MOCK === "1";
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const UA = { "User-Agent": "Mozilla/5.0 (v2-bot)", "Accept": "application/json" };
+const EXCLUDE = new Set("MU MUU SKHYNIX TSM SOXL SNDK SNXX QQQ SPY NVDA TSLA AAPL AMZN META GOOGL MSFT COIN MSTR HOOD XAU XAG WDC AMD INTC CRCL PAXG XAUT USDC FDUSD USDE".split(" "));
+const FIB_IN = [0.5, 0.618, 0.786, 0.886], FIB_OVER = [0.277, 0.5, 0.618]; // 回撤 與 越過起點的延伸（顯示為 −0.277／−0.5／−0.618）
+
+const BOOKS = {
+  btcLong: { name: "比特幣長單", cap: 2500, sym: "btc", htf: H4, style: "A", lev: 5, stopPct: 0.10, maxHold: 45 * D1, valid: 48 * H1, maxOpen: 2, hedge: true },
+  btcShort: { name: "比特幣短單", cap: 2500, sym: "btc", htf: H1, style: "B", lev: 10, stopPct: 0.01, maxHold: D1, valid: 6 * H1, maxOpen: 2 },
+  altA: { name: "小幣 A（價格止損 10%）", cap: 2500, sym: "alt", htf: H1, style: "A", lev: 5, stopPct: 0.10, maxHold: 7 * D1, valid: 12 * H1, maxOpen: 5 },
+  altB: { name: "小幣 B（保證金止損 10%・20 倍）", cap: 2500, sym: "alt", htf: H1, style: "B", lev: 20, stopPct: 0.005, maxHold: D1, valid: 3 * H1, maxOpen: 5 },
+};
+const RISK = 0.02;
+
+async function getJSON(url) { for (let t = 0; t < 4; t++) { try { const r = await fetch(url, { headers: UA }); if (r.status === 429) { await sleep(3000 * (t + 1)); continue; } if (!r.ok) throw new Error("HTTP " + r.status); return await r.json(); } catch (e) { if (t === 3) throw e; await sleep(1200 * (t + 1)); } } }
+function mockKl(base, iv, limit) { const dt = { "15m": M15, "1h": H1, "4h": H4 }[iv]; let s = 0; for (const ch of base + iv) s = (s * 31 + ch.charCodeAt(0)) >>> 0; const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; let p = base === "BTC" ? 45000 : 1 + rnd() * 50; const t0 = Math.floor(Date.now() / dt) * dt - limit * dt, out = []; for (let i = 0; i < limit; i++) { const o = p, v = dt === M15 ? 0.004 : dt === H1 ? 0.008 : 0.016; p = o * (1 + (rnd() - 0.5) * v); const wick = rnd() < 0.08 ? 3 : 1; out.push({ t: t0 + i * dt, o, h: Math.max(o, p) * (1 + rnd() * v * 0.3 * wick), l: Math.min(o, p) * (1 - rnd() * v * 0.3 * wick), c: p, v: 1000 }); } return out; }
+async function kl(base, iv, limit) {
+  if (MOCK) return mockKl(base, iv, limit);
+  const j = await getJSON(`https://open-api.bingx.com/openApi/swap/v3/quote/klines?symbol=${base}-USDT&interval=${iv}&limit=${limit}`);
+  if (j.code !== 0 || !Array.isArray(j.data)) throw new Error("bad data");
+  return j.data.map(x => ({ t: +x.time, o: +x.open, h: +x.high, l: +x.low, c: +x.close, v: +x.volume })).sort((a, b) => a.t - b.t);
+}
+const tierCost = qv => qv >= 2e9 ? 0.0014 : qv >= 5e8 ? 0.0025 : qv >= 1e8 ? 0.004 : 0.007;
+const round = (p, ref) => { const a = Math.abs(ref || p), d = a >= 1000 ? 1 : a >= 100 ? 2 : a >= 1 ? 4 : a >= 0.01 ? 6 : 8; return +p.toFixed(d); };
+
+// SNR 收盤關鍵位（第五十四輪同一套定義），回傳最近仍「沒被收盤穿過」的關鍵位
+function msnr(B, A, look = 160) {
+  const out = [], n = B.length, s = Math.max(1, n - look);
+  for (let j = s; j < n - 2; j++) {
+    const isV = B[j].c < B[j - 1].c && B[j].c < B[j + 1].c, isA = B[j].c > B[j - 1].c && B[j].c > B[j + 1].c;
+    for (const [ok, kind] of [[isV, "res"], [isA, "sup"]]) {
+      if (!ok) continue; const ref = B[j].c;
+      for (let k = j + 2; k < Math.min(n, j + 40); k++) {
+        const b = B[k];
+        if (kind === "res" ? b.c < ref && b.c < b.o : b.c > ref && b.c > b.o) { if (A[k] > 0) out.push({ p: b.o, kind, t: b.t, k, src: kind === "res" ? "收盤破尖底的陰線開盤（壓力）" : "收盤破尖頂的陽線開盤（支撐）" }); break; }
+      }
+    }
+  }
+  // 之後被收盤穿過（支撐被收在下面／壓力被收在上面）就作廢；只留沒被碰過的新鮮位
+  return out.filter(L => { for (let k = L.k + 1; k < n; k++) { const b = B[k]; if (L.kind === "sup" ? b.c < L.p : b.c > L.p) return false; if (L.kind === "sup" ? b.l <= L.p : b.h >= L.p) L.touched = true; } return true; }).filter(L => !L.touched);
+}
+// 找掛單點：SNR 與自家斐波重疊
+function findSetups(B, base) {
+  const P = prep(B, B.length > 1 ? B[1].t - B[0].t : H1), i = B.length - 1, a = P.atr[i], px = B[i].c, out = [];
+  if (!(a > 0)) return { setups: out, info: null };
+  const keys = msnr(B, P.atr);
+  const piv = srLevels(P, i).filter(x => x.touches >= 2).map(x => ({ p: x.price, kind: x.price < px ? "sup" : "res", src: `高低點群聚（碰 ${x.touches} 次）` }));
+  const fU = fibAt(P, i, 1, 120), fD = fibAt(P, i, -1, 120);
+  const fibLong = [...FIB_IN.map(x => ({ x: String(x), p: fU.hi - x * fU.range })), ...FIB_OVER.map(e => ({ x: "-" + e, p: fU.lo - e * fU.range }))];
+  const fibShort = [...FIB_IN.map(x => ({ x: String(x), p: fD.lo + x * fD.range })), ...FIB_OVER.map(e => ({ x: "-" + e, p: fD.hi + e * fD.range }))];
+  for (const L of [...keys, ...piv]) {
+    const side = L.kind === "sup" ? "long" : "short";
+    if (side === "long" ? L.p > px - 0.5 * a : L.p < px + 0.5 * a) continue; // 要等針，不追
+    if (Math.abs(L.p - px) > 6 * a) continue;                                 // 太遠不掛
+    const fibs = side === "long" ? fibLong : fibShort, rg = side === "long" ? fU.range : fD.range;
+    if (!(rg >= 2 * a)) continue;
+    const hit = fibs.filter(f => Math.abs(f.p - L.p) <= 0.3 * a).sort((x, y) => Math.abs(x.p - L.p) - Math.abs(y.p - L.p))[0];
+    if (!hit) continue;
+    out.push({ base, side, price: L.p, fib: hit.x, fibP: hit.p, snr: L.src, atr: a, last: px });
+  }
+  // 同方向只留離現價最近的兩個
+  const pick = s => out.filter(x => x.side === s).sort((x, y) => Math.abs(x.price - px) - Math.abs(y.price - px)).slice(0, 2);
+  return { setups: [...pick("long"), ...pick("short")], info: { last: px, atr: a, keys: keys.slice(-8).map(k => ({ p: k.p, kind: k.kind })), fibUp: { hi: fU.hi, lo: fU.lo }, fibDown: { hi: fD.hi, lo: fD.lo } } };
+}
+
+// ── 讀檔、抓資料 ──
+let st = { created: Date.now(), start: "2026-12-25", books: {}, log: [] };
+try { st = Object.assign(st, JSON.parse(await fs.readFile(FILE, "utf8"))); } catch {}
+for (const [k, cfg] of Object.entries(BOOKS)) st.books[k] = Object.assign({ usd: cfg.cap, peak: cfg.cap, open: [], orders: [], closed: [], curve: [], lossStreak: 0, pausedUntil: 0, lastBar: 0 }, st.books[k] || {}, { name: cfg.name, cap: cfg.cap, style: cfg.style, lev: cfg.lev, stopPct: cfg.stopPct });
+const now = Date.now();
+let bx = { symbols: [] }; try { bx = JSON.parse(await fs.readFile("bingx.json", "utf8")); } catch {}
+const qvOf = Object.fromEntries((bx.symbols || []).map(s => [s.base, s.qv]));
+const alts = MOCK ? ["ETH", "SOL", "XRP", "DOGE"] : (bx.symbols || []).filter(x => x.base !== "BTC" && !EXCLUDE.has(x.base) && !/NCCO|USD$|^\d/.test(x.base)).sort((a, b) => b.qv - a.qv).slice(0, 15).map(x => x.base);
+const DATA = {};
+const need = { BTC: ["4h", "1h", "15m"] }; for (const b of alts) need[b] = ["1h", "15m"];
+for (const k of Object.values(st.books)) for (const p of [...k.open, ...k.orders]) if (!need[p.base]) need[p.base] = ["1h", "15m"];
+for (const [b, ivs] of Object.entries(need)) { DATA[b] = {}; for (const iv of ivs) { try { DATA[b][iv] = (await kl(b, iv, iv === "15m" ? 400 : 300)).filter(x => x.t + ({ "15m": M15, "1h": H1, "4h": H4 })[iv] <= now); } catch (e) { console.log("略過", b, iv, e.message); } await sleep(70); } }
+
+const log = (m) => { st.log.unshift({ t: now, m }); };
+const sizeOf = (bk, cfg, entry, mul = 1) => { const riskUsd = bk.usd * RISK * mul, stopDist = entry * cfg.stopPct, qty = riskUsd / stopDist, notional = qty * entry; return { riskUsd: +riskUsd.toFixed(2), qty, notional: +notional.toFixed(2), margin: +(notional / cfg.lev).toFixed(2) }; };
+const liqOf = (side, e, lev) => side === "long" ? e * (1 - 1 / lev + 0.005) : e * (1 + 1 / lev - 0.005);
+
+function closePos(bk, cfg, p, x, why, tx) {
+  const dir = p.side === "long" ? 1 : -1, part = p.left;
+  const pnl = p.realized + dir * (x - p.e) * p.qty * part - p.cost * p.e * p.qty; // 手續費在結束時一次扣（來回）
+  bk.usd = +(bk.usd + pnl).toFixed(2); bk.peak = Math.max(bk.peak, bk.usd);
+  const R = pnl / p.riskUsd;
+  bk.closed.unshift({ id: p.id, base: p.base, side: p.side, kind: p.kind || "主單", e: p.e, x: +x, stop0: p.stop0, tp: p.tp, t: p.t, tx, why, pnl: +pnl.toFixed(2), R: +R.toFixed(2), fib: p.fib, snr: p.snr, lev: cfg.lev, bal: bk.usd });
+  bk.closed = bk.closed.slice(0, 400);
+  if (!p.kind) { bk.lossStreak = pnl < 0 ? bk.lossStreak + 1 : 0; }
+  log(`${cfg.name}｜${p.base} ${p.side === "long" ? "多" : "空"}${p.kind ? "（" + p.kind + "）" : ""} ${why}：${pnl >= 0 ? "+" : ""}${pnl.toFixed(2)} 美元`);
+}
+
+for (const [key, cfg] of Object.entries(BOOKS)) {
+  const bk = st.books[key];
+  const coinsOf = cfg.sym === "btc" ? ["BTC"] : alts;
+  // 1) 逐根 15 分 K 推進：掛單成交、止損、TP1/2/3、時間到平倉
+  const bases = [...new Set([...bk.orders.map(o => o.base), ...bk.open.map(p => p.base)])];
+  for (const base of bases) {
+    const bars = (DATA[base] && DATA[base]["15m"]) || [];
+    for (const b of bars) {
+      if (b.t <= (bk.lastBarOf || {})[base]) continue;
+      // 掛單
+      for (const o of bk.orders.filter(o => o.base === base && !o.done)) {
+        if (b.t < o.t0) continue;
+        if (b.t >= o.t0 + cfg.valid) { o.done = "過期"; continue; }
+        if (o.side === "long" ? b.l <= o.price : b.h >= o.price) {
+          o.done = "成交";
+          const e = o.side === "long" ? Math.min(b.o, o.price) : Math.max(b.o, o.price);
+          if (bk.open.filter(p => !p.kind).length >= cfg.maxOpen || bk.open.some(p => p.base === base && !p.kind)) { o.done = "滿倉略過"; continue; }
+          const z = sizeOf(bk, cfg, e, o.mul || 1), dir = o.side === "long" ? 1 : -1, r = e * cfg.stopPct;
+          const p = { id: o.id, base, side: o.side, e, t: b.t, stop: e - dir * r, stop0: e - dir * r, r, tp: [1, 2, 3].map(m => round(e + dir * m * r, e)), hit: 0, left: 1, realized: 0, qty: z.qty, riskUsd: z.riskUsd, notional: z.notional, margin: z.margin, liq: round(liqOf(o.side, e, cfg.lev), e), cost: tierCost(qvOf[base] || 0), fib: o.fib, snr: o.snr };
+          bk.open.push(p); log(`${cfg.name}｜${base} ${o.side === "long" ? "多" : "空"} 接到插針成交 @${round(e, e)}（斐波 ${o.fib}＋${o.snr}）`);
+        }
+      }
+      // 持倉
+      for (const p of [...bk.open.filter(p => p.base === base)]) {
+        if (b.t < p.t) continue;
+        const dir = p.side === "long" ? 1 : -1;
+        if (b.t === p.t) { if (dir > 0 ? b.l <= p.stop : b.h >= p.stop) { closePos(bk, cfg, p, p.stop, "成交當根就碰止損", b.t + M15); bk.open = bk.open.filter(q => q !== p); } continue; }
+        if (dir > 0 ? b.l <= p.stop : b.h >= p.stop) { const x = dir > 0 ? Math.min(b.o, p.stop) : Math.max(b.o, p.stop); closePos(bk, cfg, p, x, p.hit ? "保本出場" : (p.kind ? "套保單止損" : "止損"), b.t + M15); bk.open = bk.open.filter(q => q !== p); continue; }
+        if (p.kind === "套保") { const tgt = p.tp[0]; if (dir > 0 ? b.h >= tgt : b.l <= tgt) { closePos(bk, cfg, p, tgt, "套保單停利", b.t + M15); bk.open = bk.open.filter(q => q !== p); continue; } if (b.t + M15 - p.t >= 3 * D1) { closePos(bk, cfg, p, b.c, "套保單到期", b.t + M15); bk.open = bk.open.filter(q => q !== p); } continue; }
+        let done = false;
+        while (p.hit < 3 && (dir > 0 ? b.h >= p.tp[p.hit] : b.l <= p.tp[p.hit])) {
+          const part = p.hit < 2 ? 1 / 3 : p.left, x = p.tp[p.hit];
+          if (p.hit < 2) { p.realized += dir * (x - p.e) * p.qty * part; p.left = +(p.left - part).toFixed(6); p.hit++; if (p.hit === 1) p.stop = p.e; log(`${cfg.name}｜${base} 到 TP${p.hit}，平 1/3${p.hit === 1 ? "、止損移到成本" : ""}`); }
+          else { p.hit = 3; closePos(bk, cfg, p, x, "TP3 全部出場", b.t + M15); bk.open = bk.open.filter(q => q !== p); done = true; break; }
+        }
+        if (done) continue;
+        if (b.t + M15 - p.t >= cfg.maxHold) { closePos(bk, cfg, p, b.c, "抱滿最長時間平倉", b.t + M15); bk.open = bk.open.filter(q => q !== p); continue; }
+        p.curR = +((p.realized + dir * (b.c - p.e) * p.qty * p.left) / p.riskUsd).toFixed(2); p.mark = b.c;
+      }
+      bk.lastBarOf = Object.assign(bk.lastBarOf || {}, { [base]: b.t });
+    }
+  }
+  // 主單結束了，套保單跟著平
+  for (const h of bk.open.filter(p => p.kind === "套保")) if (!bk.open.some(p => p.id === h.mainId)) { const bars = DATA[h.base]["15m"] || []; closePos(bk, cfg, h, bars.at(-1)?.c ?? h.e, "主單結束，套保一起平", now); bk.open = bk.open.filter(q => q !== h); }
+  bk.orders = bk.orders.filter(o => !o.done || now - o.t0 < 3 * D1).slice(-200);
+
+  // 2) 熔斷
+  const dd = (bk.peak - bk.usd) / bk.peak;
+  if ((bk.lossStreak >= 5 || dd >= 0.2) && bk.pausedUntil < now) { bk.pausedUntil = now + 3 * D1; bk.lossStreak = 0; log(`${cfg.name}｜觸發熔斷（${dd >= 0.2 ? "回落 " + (dd * 100).toFixed(1) + "%" : "連虧 5 筆"}），停新單 3 天`); }
+  bk.paused = bk.pausedUntil > now;
+
+  // 3) 新掛單
+  const htfIv = cfg.htf === H4 ? "4h" : "1h";
+  bk.watch = [];
+  for (const base of coinsOf) {
+    const B = DATA[base] && DATA[base][htfIv]; if (!B || B.length < 120) continue;
+    const { setups, info } = findSetups(B, base);
+    if (info) bk.watch.push({ base, last: round(info.last), atr: info.atr, keys: info.keys.map(k => ({ p: round(k.p, info.last), kind: k.kind })), setups: setups.length });
+    if (bk.paused) continue;
+    for (const s of setups) {
+      const id = `${key}-${base}-${s.side}-${round(s.price, s.last)}`;
+      if (bk.orders.some(o => o.id === id && (!o.done || now - o.t0 < cfg.valid)) || bk.open.some(p => p.id === id)) continue;
+      if (bk.orders.filter(o => !o.done).length >= cfg.maxOpen * 2) break;
+      bk.orders.push({ id, base, side: s.side, price: round(s.price, s.last), t0: now, fib: s.fib, snr: s.snr, last: round(s.last), expires: now + cfg.valid, stopPreview: round(s.price * (1 - (s.side === "long" ? 1 : -1) * cfg.stopPct), s.last) });
+    }
+  }
+
+  // 4) 套保（比特幣長單）
+  if (cfg.hedge) {
+    const m15 = (DATA.BTC && DATA.BTC["15m"]) || [], h1 = (DATA.BTC && DATA.BTC["1h"]) || [];
+    const last = m15.at(-1), a1 = h1.length > 20 ? atr(h1, 14).at(-1) : null;
+    if (last && a1 > 0) for (const p of bk.open.filter(p => !p.kind && (p.curR ?? 0) >= 0.5 && !bk.open.some(h => h.mainId === p.id))) {
+      const opp = p.side === "long" ? "res" : "sup", B4 = DATA.BTC["4h"] || [];
+      const keys = B4.length > 50 ? msnr(B4, atr(B4, 14)) : [];
+      const lv = keys.filter(k => k.kind === opp).find(k => p.side === "long" ? (last.h >= k.p && last.c < k.p && last.c < last.o) : (last.l <= k.p && last.c > k.p && last.c > last.o));
+      if (!lv) continue;
+      const side = p.side === "long" ? "short" : "long", dir = side === "long" ? 1 : -1, e = last.c;
+      const stop = side === "short" ? last.h + 0.3 * a1 : last.l - 0.3 * a1, r = Math.abs(e - stop), qty = p.qty * p.left * 0.5;
+      bk.open.push({ id: p.id + "-H" + last.t, mainId: p.id, kind: "套保", base: "BTC", side, e, t: last.t + M15, stop, stop0: stop, r, tp: [round(e + dir * 2 * r, e)], hit: 0, left: 1, realized: 0, qty, riskUsd: +(qty * r).toFixed(2), notional: +(qty * e).toFixed(2), margin: +(qty * e / cfg.lev).toFixed(2), liq: round(liqOf(side, e, cfg.lev), e), cost: tierCost(qvOf.BTC || 3e9), fib: "—", snr: "碰到反向關鍵位＋15 分插針收回" });
+      log(`比特幣長單｜開套保單（${side === "short" ? "空" : "多"}，主倉一半）@${round(e, e)}，保護 ${p.id}`);
+    }
+  }
+
+  // 5) 統計與走勢
+  const C = bk.closed.filter(x => x.kind === "主單"), n = C.length, w = C.filter(x => x.pnl > 0).length;
+  const half = Math.floor(n / 2), avg = xs => xs.length ? +(xs.reduce((s, x) => s + x.R, 0) / xs.length).toFixed(2) : null;
+  bk.stats = { n, win: n ? Math.round(w / n * 100) : 0, avgR: avg(C), sumUsd: +(bk.usd - cfg.cap).toFixed(2), ret: +((bk.usd / cfg.cap - 1) * 100).toFixed(2), maxDD: +(Math.max(0, ...bk.curve.map((c, i) => { const pk = Math.max(cfg.cap, ...bk.curve.slice(0, i + 1).map(z => z.usd)); return (pk - c.usd) / pk * 100; }))).toFixed(1), earlyAvgR: avg(C.slice(half)), lateAvgR: avg(C.slice(0, half)), hedges: bk.closed.filter(x => x.kind === "套保").length };
+  const day = new Date(now + 8 * H1).toISOString().slice(0, 10);
+  const unreal = bk.open.reduce((s, p) => s + (p.mark ? (p.side === "long" ? 1 : -1) * (p.mark - p.e) * p.qty * p.left : 0), 0);
+  if (!bk.curve.length || bk.curve.at(-1).d !== day) bk.curve.push({ d: day, usd: bk.usd }); else bk.curve.at(-1).usd = bk.usd;
+  bk.curve = bk.curve.slice(-400); bk.equity = +(bk.usd + unreal).toFixed(2);
+}
+const T = Object.values(st.books);
+st.total = { cap: 10000, usd: +T.reduce((s, b) => s + b.usd, 0).toFixed(2), equity: +T.reduce((s, b) => s + (b.equity ?? b.usd), 0).toFixed(2), open: T.reduce((s, b) => s + b.open.length, 0), orders: T.reduce((s, b) => s + b.orders.filter(o => !o.done).length, 0) };
+st.total.ret = +((st.total.equity / 10000 - 1) * 100).toFixed(2);
+st.btc = DATA.BTC && DATA.BTC["15m"] ? { last: DATA.BTC["15m"].at(-1).c, spark: (DATA.BTC["1h"] || []).slice(-72).map(b => +b.c.toFixed(1)) } : st.btc;
+st.alts = alts;
+st.log = st.log.slice(0, 120);
+st.updated = new Date(now).toISOString();
+await fs.writeFile(FILE, JSON.stringify(st));
+console.log("v2 完成", JSON.stringify(st.total), Object.entries(st.books).map(([k, b]) => `${k}:${b.usd} 掛${b.orders.filter(o => !o.done).length} 持${b.open.length} 結${b.closed.length}`).join(" "));

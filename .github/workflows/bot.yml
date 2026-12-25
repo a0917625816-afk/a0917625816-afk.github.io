@@ -8,6 +8,7 @@ on:
   push:
     paths:
       - 'scripts/bot.mjs'
+      - 'scripts/v2.mjs'
       - '.github/workflows/bot.yml'
 permissions:
   contents: write
@@ -32,7 +33,8 @@ jobs:
           while [ $(date +%s) -lt $END ]; do
             git pull -q --rebase origin main || git rebase --abort || true
             timeout 240 node scripts/bot.mjs > /tmp/bot.log 2>&1 || tail -5 /tmp/bot.log
-            git add bot.json
+            timeout 120 node scripts/v2.mjs > /tmp/v2.log 2>&1 || tail -5 /tmp/v2.log
+            git add bot.json v2.json 2>/dev/null || git add bot.json
             if ! git diff --cached --quiet; then
               git commit -q -m "機器人更新 $(TZ=Asia/Taipei date '+%m-%d %H:%M')"
               for i in 1 2 3 4; do git pull -q --rebase origin main && git push -q && break; sleep 7; done
