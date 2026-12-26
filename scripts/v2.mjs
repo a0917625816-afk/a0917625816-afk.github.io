@@ -28,9 +28,11 @@ const FIB_IN = [0.5, 0.618, 0.786, 0.886], FIB_OVER = [0.277, 0.5, 0.618]; // �
 const BOOKS = {
   // 12/26 換成第六十九輪合格規則：比特幣＋以太幣＋SOL、4 小時 SNR 關鍵位、只順 200 均線方向、不要求斐波重疊、價格止損 5%（2 倍＝保證金 10%）
   btcLong: { name: "主流幣長單（4 小時順勢）", cap: 2500, sym: ["BTC", "ETH", "SOL"], htf: H4, style: "B", lev: 2, stopPct: 0.05, maxHold: 45 * D1, valid: 48 * H1, maxOpen: 3, hedge: true, noFib: true, trend: 200, rule: "r69" },
-  btcShort: { name: "比特幣短單", cap: 2500, sym: "btc", htf: H1, style: "B", lev: 10, stopPct: 0.01, maxHold: D1, valid: 6 * H1, maxOpen: 2 },
-  altA: { name: "小幣 A（價格止損 10%）", cap: 2500, sym: "alt", htf: H1, style: "A", lev: 5, stopPct: 0.10, maxHold: 7 * D1, valid: 12 * H1, maxOpen: 5 },
-  altB: { name: "小幣 B（保證金止損 10%・20 倍）", cap: 2500, sym: "alt", htf: H1, style: "B", lev: 20, stopPct: 0.005, maxHold: D1, valid: 3 * H1, maxOpen: 5 },
+  // 12/26 第七十二輪合格：比特幣＋以太幣＋SOL，4 小時收盤突破 55 根新高／新低、順 200 均線，市價進，止損 5%
+  btcShort: { name: "主流幣突破單（4 小時）", cap: 2500, sym: ["BTC", "ETH", "SOL"], htf: H4, style: "B", lev: 2, stopPct: 0.05, maxHold: 45 * D1, valid: 48 * H1, maxOpen: 3, brk: 55, trend: 200, maxCost: 0.003, rule: "r72" },
+  // 12/26 第七十一輪合格（甲案）：小幣 4 小時突破 55 根、順自己 200 均線、且與比特幣 200 均線同向，止損 5%。A 做成交額前 10、B 做第 11～20（10 倍）
+  altA: { name: "小幣 A（突破順勢・前 10 大）", cap: 2500, sym: "alt", slice: [0, 10], htf: H4, style: "B", lev: 2, stopPct: 0.05, maxHold: 45 * D1, valid: 48 * H1, maxOpen: 5, brk: 55, trend: 200, btcReg: true, maxCost: 0.003, rule: "r71" },
+  altB: { name: "小幣 B（突破順勢・第 11～20・10 倍）", cap: 2500, sym: "alt", slice: [10, 20], htf: H4, style: "B", lev: 10, stopPct: 0.05, maxHold: 45 * D1, valid: 48 * H1, maxOpen: 5, brk: 55, trend: 200, btcReg: true, maxCost: 0.003, rule: "r71" },
 };
 const RISK = 0.02;
 
@@ -67,6 +69,12 @@ function findSetups(B, base, cfg = {}) {
   const emaV = cfg.trend ? emaLast(B.map(b => b.c), cfg.trend) : null; B = B.slice(-300); // 均線用全部歷史，關鍵位用近 300 根（與回測一致）
   const P = prep(B, B.length > 1 ? B[1].t - B[0].t : H1), i = B.length - 1, a = P.atr[i], px = B[i].c, out = [];
   if (!(a > 0)) return { setups: out, info: null };
+  if (cfg.brk) {
+    const n = cfg.brk, b = B[i]; let mx = -Infinity, mn = Infinity; for (let k = i - n; k < i; k++) { mx = Math.max(mx, B[k].h); mn = Math.min(mn, B[k].l); }
+    const side = b.c > mx ? "long" : b.c < mn ? "short" : null, up = px > emaV;
+    if (side && (side === "long") === up) out.push({ base, side, price: px, mkt: true, barT: b.t, fib: "免（突破單）", fibP: px, snr: `4 小時收盤突破 ${n} 根${side === "long" ? "新高" : "新低"}、順 200 均線`, atr: a, last: px });
+    return { setups: out, info: { last: px, atr: a, keys: [{ p: mx, kind: "res" }, { p: mn, kind: "sup" }], trendUp: up } };
+  }
   const keys = msnr(B, P.atr);
   const piv = srLevels(P, i).filter(x => x.touches >= 2).map(x => ({ p: x.price, kind: x.price < px ? "sup" : "res", src: `高低點群聚（碰 ${x.touches} 次）` }));
   const fU = fibAt(P, i, 1, 120), fD = fibAt(P, i, -1, 120);
@@ -94,17 +102,28 @@ let st = { created: Date.now(), start: "2026-12-25", books: {}, log: [] };
 try { st = Object.assign(st, JSON.parse(await fs.readFile(FILE, "utf8"))); } catch {}
 for (const [k, cfg] of Object.entries(BOOKS)) st.books[k] = Object.assign({ usd: cfg.cap, peak: cfg.cap, open: [], orders: [], closed: [], curve: [], lossStreak: 0, pausedUntil: 0, lastBar: 0 }, st.books[k] || {}, { name: cfg.name, cap: cfg.cap, style: cfg.style, lev: cfg.lev, stopPct: cfg.stopPct });
 const now = Date.now();
-for (const [k, cfg] of Object.entries(BOOKS)) if (cfg.rule && st.books[k].rule !== cfg.rule) { const bk = st.books[k], n = bk.orders.filter(o => !o.done).length; bk.orders.forEach(o => o.done = 1); bk.rule = cfg.rule; st.log.unshift({ t: now, m: `${cfg.name}｜換成第六十九輪合格規則（比特幣＋以太幣＋SOL、4 小時 SNR 順勢、止損 5%、2 倍），撤掉舊規則掛單 ${n} 張` }); }
+const OLDHOLD = { btcShort: D1, altA: 7 * D1, altB: D1 };
+for (const [k, cfg] of Object.entries(BOOKS)) if (cfg.rule && st.books[k].rule !== cfg.rule) { const bk = st.books[k], n = bk.orders.filter(o => !o.done).length; bk.orders.forEach(o => { if (!o.done) o.done = "規則換版撤單"; }); bk.open.forEach(p => { if (p.maxHold == null) p.maxHold = OLDHOLD[k] || cfg.maxHold; }); bk.rule = cfg.rule; st.log.unshift({ t: now, m: `${cfg.name}｜換成回測合格的新規則（${cfg.rule}），撤掉舊規則掛單 ${n} 張，舊持倉照原止損與停利跑完` }); }
 let bx = { symbols: [] }; try { bx = JSON.parse(await fs.readFile("bingx.json", "utf8")); } catch {}
 const qvOf = Object.fromEntries((bx.symbols || []).map(s => [s.base, s.qv]));
-const alts = MOCK ? ["ETH", "SOL", "XRP", "DOGE"] : (bx.symbols || []).filter(x => x.base !== "BTC" && !EXCLUDE.has(x.base) && !/NCCO|USD$|^\d/.test(x.base)).sort((a, b) => b.qv - a.qv).slice(0, 15).map(x => x.base);
+const alts = MOCK ? ["ETH", "SOL", "XRP", "DOGE"] : (bx.symbols || []).filter(x => x.base !== "BTC" && !EXCLUDE.has(x.base) && !/NCCO|USD$|^\d/.test(x.base)).sort((a, b) => b.qv - a.qv).slice(0, 20).map(x => x.base);
 const DATA = {};
-const need = { BTC: ["4h", "1h", "15m"] }; for (const b of alts) need[b] = ["1h", "15m"];
+const need = { BTC: ["4h", "1h", "15m"] }; for (const b of alts) need[b] = ["4h", "15m"];
 for (const c of Object.values(BOOKS)) if (Array.isArray(c.sym)) for (const b of c.sym) need[b] = [...new Set([...(need[b] || ["1h", "15m"]), "4h"])];
 for (const k of Object.values(st.books)) for (const p of [...k.open, ...k.orders]) if (!need[p.base]) need[p.base] = ["1h", "15m"];
 for (const [b, ivs] of Object.entries(need)) { DATA[b] = {}; for (const iv of ivs) { try { DATA[b][iv] = (await kl(b, iv, iv === "15m" ? 400 : iv === "4h" ? 600 : 300)).filter(x => x.t + ({ "15m": M15, "1h": H1, "4h": H4 })[iv] <= now); } catch (e) { console.log("略過", b, iv, e.message); } await sleep(70); } }
 
 const log = (m) => { st.log.unshift({ t: now, m }); };
+// 實測來回成本＝手續費與滑價 0.15%＋當下買賣價差；抓不到就用分級成本（保守）
+const COSTC = {};
+async function realCost(base) {
+  if (COSTC[base] != null) return COSTC[base];
+  let c = tierCost(qvOf[base] || 0);
+  if (!MOCK) try { const j = await getJSON(`https://open-api.bingx.com/openApi/swap/v2/quote/bookTicker?symbol=${base}-USDT`); const d = (j && j.data && (j.data.book_ticker || j.data)) || {}; const bid = +(d.bid_price ?? d.bidPrice), ask = +(d.ask_price ?? d.askPrice); if (bid > 0 && ask > bid) c = Math.max(0.0014, +(0.0015 + (ask - bid) / ((ask + bid) / 2)).toFixed(5)); } catch (e) {}
+  else c = 0.002;
+  return COSTC[base] = c;
+}
+const btcUp4 = () => { const B = (DATA.BTC && DATA.BTC["4h"]) || []; return B.length > 210 ? B.at(-1).c > emaLast(B.map(b => b.c), 200) : null; };
 const sizeOf = (bk, cfg, entry, mul = 1) => { const riskUsd = bk.usd * RISK * mul, stopDist = entry * cfg.stopPct, qty = riskUsd / stopDist, notional = qty * entry; return { riskUsd: +riskUsd.toFixed(2), qty, notional: +notional.toFixed(2), margin: +(notional / cfg.lev).toFixed(2) }; };
 const liqOf = (side, e, lev) => side === "long" ? e * (1 - 1 / lev + 0.005) : e * (1 + 1 / lev - 0.005);
 
@@ -121,7 +140,7 @@ function closePos(bk, cfg, p, x, why, tx) {
 
 for (const [key, cfg] of Object.entries(BOOKS)) {
   const bk = st.books[key];
-  const coinsOf = Array.isArray(cfg.sym) ? cfg.sym : cfg.sym === "btc" ? ["BTC"] : alts;
+  const coinsOf = Array.isArray(cfg.sym) ? cfg.sym : cfg.sym === "btc" ? ["BTC"] : cfg.slice ? alts.slice(cfg.slice[0], cfg.slice[1]) : alts;
   // 1) 逐根 15 分 K 推進：掛單成交、止損、TP1/2/3、時間到平倉
   const bases = [...new Set([...bk.orders.map(o => o.base), ...bk.open.map(p => p.base)])];
   for (const base of bases) {
@@ -155,7 +174,7 @@ for (const [key, cfg] of Object.entries(BOOKS)) {
           else { p.hit = 3; closePos(bk, cfg, p, x, "TP3 全部出場", b.t + M15); bk.open = bk.open.filter(q => q !== p); done = true; break; }
         }
         if (done) continue;
-        if (b.t + M15 - p.t >= cfg.maxHold) { closePos(bk, cfg, p, b.c, "抱滿最長時間平倉", b.t + M15); bk.open = bk.open.filter(q => q !== p); continue; }
+        if (b.t + M15 - p.t >= (p.maxHold ?? cfg.maxHold)) { closePos(bk, cfg, p, b.c, "抱滿最長時間平倉", b.t + M15); bk.open = bk.open.filter(q => q !== p); continue; }
         p.curR = +((p.realized + dir * (b.c - p.e) * p.qty * p.left) / p.riskUsd).toFixed(2); p.mark = b.c;
       }
       bk.lastBarOf = Object.assign(bk.lastBarOf || {}, { [base]: b.t });
@@ -178,7 +197,20 @@ for (const [key, cfg] of Object.entries(BOOKS)) {
     const { setups, info } = findSetups(B, base, cfg);
     if (info) bk.watch.push({ base, last: round(info.last), atr: info.atr, keys: info.keys.map(k => ({ p: round(k.p, info.last), kind: k.kind })), setups: setups.length });
     if (bk.paused) continue;
-    for (const s of setups) {
+    for (const s of setups.filter(x => x.mkt)) {
+      const id = `${key}-${base}-brk-${s.barT}`;
+      if (bk.orders.some(o => o.id === id) || bk.open.some(p => p.id === id)) continue;
+      const skip = why => { bk.orders.push({ id, base, side: s.side, price: round(s.price, s.last), t0: now, fib: s.fib, snr: s.snr, last: round(s.last), expires: now, done: why, mkt: true }); log(`${cfg.name}｜${base} 出現${s.side === "long" ? "向上" : "向下"}突破訊號，${why}，不進場`); };
+      if (now - (s.barT + cfg.htf) > 40 * 60e3) { skip("訊號已超過 40 分鐘"); continue; }
+      if (cfg.btcReg) { const up = btcUp4(); if (up == null || (s.side === "long") !== up) { skip("跟比特幣大方向相反"); continue; } }
+      if (bk.open.filter(p => !p.kind).length >= cfg.maxOpen || bk.open.some(p => p.base === base && !p.kind)) { skip("持倉已滿或該幣已有單"); continue; }
+      const cost = await realCost(base); if (cost > (cfg.maxCost || 1)) { skip(`實測成本 ${(cost * 100).toFixed(2)}% 太高`); continue; }
+      const m15 = (DATA[base] && DATA[base]["15m"]) || [], e = m15.length ? m15.at(-1).c : s.price, z = sizeOf(bk, cfg, e), dir = s.side === "long" ? 1 : -1, r = e * cfg.stopPct;
+      bk.orders.push({ id, base, side: s.side, price: round(e, e), t0: now, fib: s.fib, snr: s.snr, last: round(s.last), expires: now, done: "成交", mkt: true });
+      bk.open.push({ id, base, side: s.side, e, t: m15.length ? m15.at(-1).t + M15 : now, stop: e - dir * r, stop0: e - dir * r, r, tp: [1, 2, 3].map(m => round(e + dir * m * r, e)), hit: 0, left: 1, realized: 0, qty: z.qty, riskUsd: z.riskUsd, notional: z.notional, margin: z.margin, liq: round(liqOf(s.side, e, cfg.lev), e), cost, fib: s.fib, snr: s.snr });
+      log(`${cfg.name}｜${base} ${s.side === "long" ? "多" : "空"} 突破進場 @${round(e, e)}（${s.snr}；實測成本 ${(cost * 100).toFixed(2)}%）`);
+    }
+    for (const s of setups.filter(x => !x.mkt)) {
       const id = `${key}-${base}-${s.side}-${round(s.price, s.last)}`;
       if (bk.orders.some(o => o.id === id && (!o.done || now - o.t0 < cfg.valid)) || bk.open.some(p => p.id === id)) continue;
       if (bk.orders.filter(o => !o.done).length >= cfg.maxOpen * 2) break;
@@ -261,6 +293,7 @@ if (!process.env.MOCK) {
   for (const bk of Object.values(st.books)) for (const p of bk.open) if (!p.flow && now - p.t < 2 * H1) { const f = await flowOf(p.base); p.flow = f ? { ...f, at: now } : { rvol: rvolOf(p.base, p.t), at: now }; }
   console.log("主力快照", st.flowSrc, JSON.stringify(st.flowBTC));
 }
+st.costs = COSTC; st.btcUp = btcUp4();
 st.alts = alts;
 st.log = st.log.slice(0, 120);
 st.updated = new Date(now).toISOString();
