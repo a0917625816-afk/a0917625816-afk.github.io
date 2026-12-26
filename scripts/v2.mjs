@@ -293,6 +293,7 @@ if (!process.env.MOCK) {
   for (const bk of Object.values(st.books)) for (const p of bk.open) if (!p.flow && now - p.t < 2 * H1) { const f = await flowOf(p.base); p.flow = f ? { ...f, at: now } : { rvol: rvolOf(p.base, p.t), at: now }; }
   console.log("主力快照", st.flowSrc, JSON.stringify(st.flowBTC));
 }
+await realCost("BTC"); for (const b of alts.slice(0, 20)) if (COSTC[b] == null && (Date.now() - now) < 60000) await realCost(b); // 每輪記錄實測成本，網頁與會議可查
 st.costs = COSTC; st.btcUp = btcUp4();
 st.alts = alts;
 st.log = st.log.slice(0, 120);
