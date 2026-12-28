@@ -14,7 +14,8 @@
 // 套保（只用在比特幣長單）：長單浮盈 ≥0.5R 時，價格碰到反向關鍵位並出現 15 分插針收回 → 開反向短單（主倉一半），
 //   停損＝針尖外 0.3×ATR(1h)，停利＝2 倍風險；主倉結束時套保單一起平；最多抱 3 天。
 // 熔斷：子帳戶連虧 5 筆或從最高點回落 20% → 停新單 3 天。
-// 成本：依成交額分級（≥20 億 U 0.14%、5–20 億 0.25%、1–5 億 0.40%、<1 億 0.70%，來回）。資金費率未計（長單抱很久時會有落差，網站會註明）。
+// 成本（12/28 起）：一律用進場當下實測（0.15%＋買賣價差）；抓不到才用下面的分級表。
+// 舊成本：依成交額分級（≥20 億 U 0.14%、5–20 億 0.25%、1–5 億 0.40%、<1 億 0.70%，來回）。資金費率未計（長單抱很久時會有落差，網站會註明）。
 import fs from "node:fs/promises";
 import { atr, prep, levels as srLevels, fibAt } from "./ta-core.mjs";
 
@@ -156,7 +157,7 @@ for (const [key, cfg] of Object.entries(BOOKS)) {
           const e = o.side === "long" ? Math.min(b.o, o.price) : Math.max(b.o, o.price);
           if (bk.open.filter(p => !p.kind).length >= cfg.maxOpen || bk.open.some(p => p.base === base && !p.kind)) { o.done = "滿倉略過"; continue; }
           const z = sizeOf(bk, cfg, e, o.mul || 1), dir = o.side === "long" ? 1 : -1, r = e * cfg.stopPct;
-          const p = { id: o.id, base, side: o.side, e, t: b.t, stop: e - dir * r, stop0: e - dir * r, r, tp: [1, 2, 3].map(m => round(e + dir * m * r, e)), hit: 0, left: 1, realized: 0, qty: z.qty, riskUsd: z.riskUsd, notional: z.notional, margin: z.margin, liq: round(liqOf(o.side, e, cfg.lev), e), cost: tierCost(qvOf[base] || 0), fib: o.fib, snr: o.snr };
+          const p = { id: o.id, base, side: o.side, e, t: b.t, stop: e - dir * r, stop0: e - dir * r, r, tp: [1, 2, 3].map(m => round(e + dir * m * r, e)), hit: 0, left: 1, realized: 0, qty: z.qty, riskUsd: z.riskUsd, notional: z.notional, margin: z.margin, liq: round(liqOf(o.side, e, cfg.lev), e), cost: await realCost(base), /* 12/28 修：限價單也用實測成本（原本用分級表，以太幣被記 0.40%，實測 0.15%） */ fib: o.fib, snr: o.snr };
           bk.open.push(p); log(`${cfg.name}｜${base} ${o.side === "long" ? "多" : "空"} 接到插針成交 @${round(e, e)}（斐波 ${o.fib}＋${o.snr}）`);
         }
       }
@@ -229,7 +230,7 @@ for (const [key, cfg] of Object.entries(BOOKS)) {
       if (!lv) continue;
       const side = p.side === "long" ? "short" : "long", dir = side === "long" ? 1 : -1, e = last.c;
       const stop = side === "short" ? last.h + 0.3 * a1 : last.l - 0.3 * a1, r = Math.abs(e - stop), qty = p.qty * p.left * 0.5;
-      bk.open.push({ id: p.id + "-H" + last.t, mainId: p.id, kind: "套保", base: "BTC", side, e, t: last.t + M15, stop, stop0: stop, r, tp: [round(e + dir * 2 * r, e)], hit: 0, left: 1, realized: 0, qty, riskUsd: +(qty * r).toFixed(2), notional: +(qty * e).toFixed(2), margin: +(qty * e / cfg.lev).toFixed(2), liq: round(liqOf(side, e, cfg.lev), e), cost: tierCost(qvOf.BTC || 3e9), fib: "—", snr: "碰到反向關鍵位＋15 分插針收回" });
+      bk.open.push({ id: p.id + "-H" + last.t, mainId: p.id, kind: "套保", base: "BTC", side, e, t: last.t + M15, stop, stop0: stop, r, tp: [round(e + dir * 2 * r, e)], hit: 0, left: 1, realized: 0, qty, riskUsd: +(qty * r).toFixed(2), notional: +(qty * e).toFixed(2), margin: +(qty * e / cfg.lev).toFixed(2), liq: round(liqOf(side, e, cfg.lev), e), cost: await realCost("BTC"), fib: "—", snr: "碰到反向關鍵位＋15 分插針收回" });
       log(`比特幣長單｜開套保單（${side === "short" ? "空" : "多"}，主倉一半）@${round(e, e)}，保護 ${p.id}`);
     }
   }
