@@ -36,7 +36,9 @@ const BOOKS = {
   // 小幣「跟比特幣同向＋20 日最強 10 名＋波動止損＋前 20 大」同類 45 組有 84% 兩段都賺；原本固定止損 5% 是最差的一類（21%）。
   // 小幣只做多：同一類裡「只做空」兩段都是負的（放空最強的幣沒有優勢），所以比特幣在均線下方時小幣兩席空手。
   altA: { name: "小幣 A（最強 10 名・讓獲利跑）", cap: 2500, sym: "alt", slice: [0, 20], htf: H4, style: "B", lev: 5, atrK: 3, noTp: true, trail: 20, maxHold: 400 * D1, valid: 48 * H1, maxOpen: 5, brk: 55, trend: 200, btcReg: true, rsTop: 10, sideOnly: "long", maxCost: 0.003, rule: "r84a" },
-  altB: { name: "小幣 B（前 10 大・最強 10 名・讓獲利跑・最高 10 倍）", cap: 2500, sym: "alt", slice: [0, 10], htf: H4, style: "B", lev: 10, atrK: 3, noTp: true, trail: 20, maxHold: 400 * D1, valid: 48 * H1, maxOpen: 3, brk: 100, trend: 200, btcReg: true, rsTop: 10, sideOnly: "long", maxCost: 0.003, rule: "r85b" },
+  // 12/31 第八十七、八十八輪：小幣 B 改成「急漲追多」（董事長指示追忽然暴漲的小幣）。成交額前 30 大、近 24 小時漲 30% 以上且成交額是平常 3 倍、比特幣在均線上方才追，3 倍波動止損、跌破前 20 根低點出場。
+  // 同類 24 組有 96% 兩段都賺；這一組前段 25,598、後段 13,677，20 組隨機時間進場全贏、每一年都是正的。但後段扣掉最賺 5 個幣是 −0.114R：沒碰到暴漲幣的時候會小賠。
+  altB: { name: "小幣 B（急漲追多・讓獲利跑）", cap: 2500, sym: "alt", slice: [0, 30], htf: H4, style: "B", lev: 10, atrK: 3, noTp: true, trail: 20, maxHold: 400 * D1, valid: 48 * H1, maxOpen: 5, pump: { g: 0.3, w: 6, vk: 3 }, btcReg: true, sideOnly: "long", maxCost: 0.003, rule: "r88p" },
 };
 const RISK = 0.02;
 
@@ -73,6 +75,13 @@ function findSetups(B, base, cfg = {}) {
   const emaV = cfg.trend ? emaLast(B.map(b => b.c), cfg.trend) : null; B = B.slice(-300); // 均線用全部歷史，關鍵位用近 300 根（與回測一致）
   const P = prep(B, B.length > 1 ? B[1].t - B[0].t : H1), i = B.length - 1, a = P.atr[i], px = B[i].c, out = [];
   if (!(a > 0)) return { setups: out, info: null };
+  if (cfg.pump) { // 急漲追多：近 w 根漲幅 ≥g，且這段平均成交額是之前 20 根平均的 vk 倍以上
+    const { g, w, vk } = cfg.pump, b = B[i]; if (i < w + 21) return { setups: out, info: null };
+    const gain = w === 1 ? b.c / b.o - 1 : b.c / B[i - w].c - 1; let q1 = 0, q0 = 0; for (let k = i - w + 1; k <= i; k++) q1 += B[k].v * B[k].c; for (let k = i - w - 19; k <= i - w; k++) q0 += B[k].v * B[k].c;
+    const vr = q0 > 0 ? (q1 / w) / (q0 / 20) : 0;
+    if (gain >= g && vr >= vk) out.push({ base, side: "long", price: px, mkt: true, barT: b.t, fib: "免（急漲追多）", fibP: px, snr: `近 ${w * 4} 小時漲 ${(gain * 100).toFixed(0)}%、成交額是平常的 ${vr.toFixed(1)} 倍`, atr: a, last: px });
+    return { setups: out, info: { last: px, atr: a, keys: [], gain: +(gain * 100).toFixed(1), vr: +vr.toFixed(1) } };
+  }
   if (cfg.brk) {
     const n = cfg.brk, b = B[i]; let mx = -Infinity, mn = Infinity; for (let k = i - n; k < i; k++) { mx = Math.max(mx, B[k].h); mn = Math.min(mn, B[k].l); }
     const side = b.c > mx ? "long" : b.c < mn ? "short" : null, up = px > emaV;
@@ -111,7 +120,7 @@ const OLDHOLD = {};
 for (const [k, cfg] of Object.entries(BOOKS)) if (cfg.rule && st.books[k].rule !== cfg.rule) { const bk = st.books[k], n = bk.orders.filter(o => !o.done).length; bk.orders.forEach(o => { if (!o.done) o.done = "規則換版撤單"; }); bk.open.forEach(p => { if (p.maxHold == null) p.maxHold = OLDHOLD[k] || 45 * D1; }); bk.rule = cfg.rule; st.log.unshift({ t: now, m: `${cfg.name}｜換成新規則（${cfg.rule}），撤掉舊規則掛單 ${n} 張，舊持倉照原止損與停利跑完` }); }
 let bx = { symbols: [] }; try { bx = JSON.parse(await fs.readFile("bingx.json", "utf8")); } catch {}
 const qvOf = Object.fromEntries((bx.symbols || []).map(s => [s.base, s.qv]));
-const alts = MOCK ? ["ETH", "SOL", "XRP", "DOGE"] : (bx.symbols || []).filter(x => x.base !== "BTC" && !EXCLUDE.has(x.base) && !/NCCO|USD$|^\d/.test(x.base)).sort((a, b) => b.qv - a.qv).slice(0, 20).map(x => x.base);
+const alts = MOCK ? ["ETH", "SOL", "XRP", "DOGE"] : (bx.symbols || []).filter(x => x.base !== "BTC" && !EXCLUDE.has(x.base) && !/NCCO|USD$|^\d/.test(x.base)).sort((a, b) => b.qv - a.qv).slice(0, 30).map(x => x.base);
 const DATA = {};
 const need = { BTC: ["4h", "1h", "15m"] }; for (const b of alts) need[b] = ["4h", "15m"];
 for (const c of Object.values(BOOKS)) if (Array.isArray(c.sym)) for (const b of c.sym) need[b] = [...new Set([...(need[b] || ["1h", "15m"]), "4h"])];
