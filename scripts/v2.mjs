@@ -354,7 +354,23 @@ if (!MOCK) try {
   const rows = (T.data || []).filter(x => /-USDT$/.test(x.symbol)).map(x => { const last = +x.lastPrice; return { base: x.symbol.replace(/-USDT$/, ""), last, qv: +(x.quoteVolume || 0) || (+x.volume || 0) * last, chg: +x.priceChangePercent }; }).filter(x => x.base !== "BTC" && !EXCLUDE.has(x.base) && !/NCCO|USD$/.test(x.base) && x.last > 0);
   const by = Object.fromEntries(rows.map(x => [x.base, x])); st.pumps = st.pumps || [];
   for (const p of st.pumps) { const x = by[p.base]; if (!x || now - p.t0 > 7 * D1) continue; p.last = x.last; p.hi = Math.max(p.hi, x.last); p.lo = Math.min(p.lo, x.last); for (const [k, ms] of [["r1h", H1], ["r4h", H4], ["r24h", D1], ["r72h", 3 * D1]]) if (p[k] == null && now - p.t0 >= ms) p[k] = +((x.last / p.px0 - 1) * 100).toFixed(2); }
-  for (const x of rows) if (x.chg >= 20 && x.qv >= 3e6 && !st.pumps.some(p => p.base === x.base && now - p.t0 < 3 * D1)) { st.pumps.unshift({ base: x.base, t0: now, px0: x.last, chg0: +x.chg.toFixed(1), qv0: Math.round(x.qv), hi: x.last, lo: x.last, last: x.last, top20: alts.includes(x.base), rs: !!(st.rs && st.rs.top.includes(x.base)) }); log(`暴漲雷達｜${x.base} 24 小時漲 ${x.chg.toFixed(1)}%、成交額 ${(x.qv / 1e6).toFixed(1)} 百萬美元（只記錄追蹤，不下單）`); }
+  for (const x of rows) if (x.chg >= 20 && x.qv >= 3e6 && !st.pumps.some(p => p.base === x.base && now - p.t0 < 3 * D1)) { st.pumps.unshift({ base: x.base, t0: now, px0: x.last, chg0: +x.chg.toFixed(1), qv0: Math.round(x.qv), hi: x.last, lo: x.last, last: x.last, top20: alts.slice(0, 20).includes(x.base), top30: alts.includes(x.base), rs: !!(st.rs && st.rs.top.includes(x.base)) }); log(`暴漲雷達｜${x.base} 24 小時漲 ${x.chg.toFixed(1)}%、成交額 ${(x.qv / 1e6).toFixed(1)} 百萬美元（只記錄追蹤，不下單）`); }
+  // 六關會審第 4、5 關（圖表、風控）：只用偵測當下已收盤的 4 小時 K 線；風控有否決權。只影響紙上決策，不影響下單
+  let left = 6;
+  for (const p of st.pumps) if (!p.ta && now - p.t0 < 2 * D1 && left-- > 0) try {
+    const B = (await kl(p.base, "4h", 200)).filter(b => b.t + H4 <= p.t0), i = B.length - 1; if (i < 40) { p.ta = { no: ["K 線太少（上市不到一週）"], ok: false }; continue; }
+    let a = 0; for (let k = i - 13; k <= i; k++) a += Math.max(B[k].h - B[k].l, Math.abs(B[k].h - B[k - 1].c), Math.abs(B[k].l - B[k - 1].c)); a /= 14;
+    let q1 = 0, q0 = 0; for (let k = i - 5; k <= i; k++) q1 += B[k].v * B[k].c; for (let k = i - 25; k <= i - 6; k++) q0 += B[k].v * B[k].c;
+    const vr = q0 > 0 ? +((q1 / 6) / (q0 / 20)).toFixed(1) : null, sd = +(3 * a / p.px0 * 100).toFixed(1), cost = await realCost(p.base), no = [];
+    if (cost > 0.003) no.push(`成本 ${(cost * 100).toFixed(2)}% 太高`); if (st.btcUp !== true) no.push("比特幣不在均線上方"); if (sd > 30) no.push(`止損要放到 ${sd}%，太遠`);
+    p.ta = { vr, sd, stop: +(p.px0 * (1 - sd / 100)).toPrecision(5), cost: +(cost * 100).toFixed(2), ok: !no.length, no, seat: p.chg0 >= 30 && vr >= 3 && (p.top30 ?? alts.includes(p.base)) && st.btcUp === true && cost <= 0.003 };
+  } catch (e) { console.log("六關圖表略過", p.base, e.message); }
+  // 第 6 關決策由調查員寫在 pumps.json；從看到決策的那一刻才開始計成績
+  try { const PJ = JSON.parse(await fs.readFile("pumps.json", "utf8")); for (const p of st.pumps) {
+    const w = (PJ.items || []).find(x => x.base === p.base && x.t0 === p.t0), age = w && now - Date.parse(w.decidedAt || 0);
+    if (w && w.decision && !p.tD && age >= 0 && age < 2 * H1 && by[p.base]) Object.assign(p, { tD: now, pxD: by[p.base].last, dec: w.decision });
+    if (p.tD && by[p.base]) for (const [k, ms] of [["d4h", H4], ["d24h", D1], ["d72h", 3 * D1]]) if (p[k] == null && now - p.tD >= ms) p[k] = +((by[p.base].last / p.pxD - 1) * 100).toFixed(2);
+  } } catch (e) { console.log("六關決策略過", e.message); }
   st.pumps = st.pumps.filter(p => now - p.t0 < 30 * D1).slice(0, 150);
 } catch (e) { console.log("暴漲雷達失敗", e.message); }
 st.alts = alts;
