@@ -187,7 +187,7 @@ for (const [key, cfg] of Object.entries(BOOKS)) {
 
   // 2) 熔斷
   const dd = (bk.peak - bk.usd) / bk.peak;
-  if ((bk.lossStreak >= 5 || dd >= 0.2) && bk.pausedUntil < now) { bk.pausedUntil = now + 3 * D1; bk.lossStreak = 0; log(`${cfg.name}｜觸發熔斷（${dd >= 0.2 ? "回落 " + (dd * 100).toFixed(1) + "%" : "連虧 5 筆"}），停新單 3 天`); }
+  if ((bk.lossStreak >= 5 || dd >= 0.2) && bk.pausedUntil < now) { bk.pausedUntil = now + 3 * D1; bk.lossStreak = 0; bk.peak = bk.usd; /* 12/31：熔斷後從現值重新起算，與回測一致，避免永久停單 */ log(`${cfg.name}｜觸發熔斷（${dd >= 0.2 ? "回落 " + (dd * 100).toFixed(1) + "%" : "連虧 5 筆"}），停新單 3 天`); }
   bk.paused = bk.pausedUntil > now;
 
   // 3) 新掛單
