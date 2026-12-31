@@ -1,1 +1,46 @@
-{"updated":null,"items":[]}
+{
+ "updated": "2026-12-31T06:38:02.864Z",
+ "items": [
+  {
+   "base": "STRK",
+   "t0": 1798698087772,
+   "type": "合作或產品消息",
+   "why": "12月下旬Starknet提出獨立抗量子第一層並與比特幣合併挖礦，社群投票約九成支持，12/31漲約三成",
+   "src": "https://www.kucoin.com/zh-hant/square/post/content_6b35dccf6dbfb80007f92ef7",
+   "conf": "中",
+   "checked": "2026-12-31T06:38:02.864Z"
+  },
+  {
+   "base": "REDSTONE",
+   "t0": 1798698087772,
+   "type": "查不到",
+   "why": "查不到明確消息；報導僅提12/30單日漲約81%、幣安合約成交量達平均41倍",
+   "src": "https://en.cryptonomist.ch/2026/12/30/redstone-price-s-rally-leaves-daily-trend-december-30-2026/",
+   "conf": "低",
+   "checked": "2026-12-31T06:38:02.864Z"
+  },
+  {
+   "base": "ENJ",
+   "t0": 1798698087772,
+   "type": "查不到",
+   "why": "查不到明確消息",
+   "src": "",
+   "conf": "低",
+   "checked": "2026-12-31T06:38:02.864Z"
+  }
+ ],
+ "stats": {
+  "合作或產品消息": {
+   "n": 1,
+   "r4h": null,
+   "r24h": null,
+   "win24": null
+  },
+  "查不到": {
+   "n": 2,
+   "r4h": null,
+   "r24h": null,
+   "win24": null
+  }
+ }
+}
