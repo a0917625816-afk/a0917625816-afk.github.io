@@ -28,7 +28,7 @@ const FIB_IN = [0.5, 0.618, 0.786, 0.886], FIB_OVER = [0.277, 0.5, 0.618]; // �
 
 const BOOKS = {
   // 12/26 換成第六十九輪合格規則：比特幣＋以太幣＋SOL、4 小時 SNR 關鍵位、只順 200 均線方向、不要求斐波重疊、價格止損 5%（2 倍＝保證金 10%）
-  btcLong: { name: "主流幣長單（4 小時順勢）", cap: 2500, sym: ["BTC", "ETH", "SOL"], htf: H4, style: "B", lev: 2, stopPct: 0.05, maxHold: 45 * D1, valid: 48 * H1, maxOpen: 3, hedge: true, noFib: true, trend: 200, rule: "r69" },
+  btcLong: { name: "主流幣長單（4 小時順勢）", cap: 2500, sym: ["BTC", "ETH", "SOL"], htf: H4, style: "B", lev: 2, stopPct: 0.05, maxHold: 45 * D1, valid: 48 * H1, maxOpen: 1, hedge: true, noFib: true, trend: 200, rule: "r82" /* 12/31 第八十二輪：同時最多 1 張 */ },
   // 12/26 第七十二輪合格：比特幣＋以太幣＋SOL，4 小時收盤突破 55 根新高／新低、順 200 均線，市價進，止損 5%
   btcShort: { name: "主流幣突破單（4 小時）", cap: 2500, sym: ["BTC", "ETH", "SOL"], htf: H4, style: "B", lev: 2, stopPct: 0.05, maxHold: 45 * D1, valid: 48 * H1, maxOpen: 3, brk: 55, trend: 200, maxCost: 0.003, rule: "r72" },
   // 12/26 第七十一輪合格（甲案）：小幣 4 小時突破 55 根、順自己 200 均線、且與比特幣 200 均線同向，止損 5%。A 做成交額前 10、B 做第 11～20（10 倍）
