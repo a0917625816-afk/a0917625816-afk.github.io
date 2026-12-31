@@ -427,7 +427,7 @@ function renderBottom() {
 }
 function posCard(p) {
   const bk = V2.books[p.bk], L = p.side === "long", { m, u, roe } = unrealOf(p), dir = L ? 1 : -1;
-  const lo = Math.min(p.stop0, p.tp?.at(-1) ?? p.e), hi = Math.max(p.stop0, p.tp?.at(-1) ?? p.e), pos = v => ((v - lo) / (hi - lo || 1) * 100).toFixed(1);
+  const lo = Math.min(p.stop0, p.tp?.at(-1) ?? p.e), hi = Math.max(p.stop0, p.tp?.at(-1) ?? p.e), pos = v => { const x = (v - lo) / (hi - lo || 1) * 100; return (L ? x : 100 - x).toFixed(1); };
   const held = Date.now() - p.t;
   return `<div class="pc" data-sym="${p.base}" data-id="${esc(p.id)}"><div class="hd"><span class="t">${p.base}USDT 永續</span><span class="tg ${L ? "l" : "s"}">${L ? "多" : "空"}</span><span class="tg n">逐倉 ${bk.lev}x</span><span class="tg g" style="color:${BCOL[p.bk]}">${BOOKS.find(b => b[0] === p.bk)[1]}</span>${p.kind === "套保" ? '<span class="tg n">套保單</span>' : ""}<span class="pnl ${sgn(u)}" data-u="${esc(p.id)}">${pm(u)}<small>${pct(roe)}（報酬率）</small></span></div>
   <div class="fs"><div>持倉數量<b>${qf(p.qty * p.left)} ${p.base}</b></div><div>開倉均價<b>${px(p.e)}</b></div><div>標記價格<b data-px="${p.base}">${px(m)}</b></div><div>強平價格<b style="color:#b98cff">${px(p.liq)}</b></div><div>保證金<b>${usd(p.margin * p.left)}</b></div><div>已實現<b class="${sgn(p.realized)}">${pm(p.realized || 0)}</b></div>
