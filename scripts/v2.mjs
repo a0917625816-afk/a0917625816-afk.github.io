@@ -322,6 +322,16 @@ if (!process.env.MOCK) {
 }
 await realCost("BTC"); for (const b of alts.slice(0, 20)) if (COSTC[b] == null && (Date.now() - now) < 60000) await realCost(b); // 每輪記錄實測成本，網頁與會議可查
 st.costs = COSTC; st.btcUp = btcUp4();
+// ───────── 暴漲雷達（12/31 董事長指示：追忽然暴漲的小幣）：先只偵測與紙上追蹤，不下單 ─────────
+// 條件寫死：24 小時漲幅 ≥20% 且 24 小時成交額 ≥300 萬美元；同一個幣 3 天內只記一次；記下偵測價，之後 1／4／24／72 小時各量一次漲跌
+if (!MOCK) try {
+  const T = await getJSON("https://open-api.bingx.com/openApi/swap/v2/quote/ticker");
+  const rows = (T.data || []).filter(x => /-USDT$/.test(x.symbol)).map(x => { const last = +x.lastPrice; return { base: x.symbol.replace(/-USDT$/, ""), last, qv: +(x.quoteVolume || 0) || (+x.volume || 0) * last, chg: +x.priceChangePercent }; }).filter(x => x.base !== "BTC" && !EXCLUDE.has(x.base) && !/NCCO|USD$/.test(x.base) && x.last > 0);
+  const by = Object.fromEntries(rows.map(x => [x.base, x])); st.pumps = st.pumps || [];
+  for (const p of st.pumps) { const x = by[p.base]; if (!x || now - p.t0 > 7 * D1) continue; p.last = x.last; p.hi = Math.max(p.hi, x.last); p.lo = Math.min(p.lo, x.last); for (const [k, ms] of [["r1h", H1], ["r4h", H4], ["r24h", D1], ["r72h", 3 * D1]]) if (p[k] == null && now - p.t0 >= ms) p[k] = +((x.last / p.px0 - 1) * 100).toFixed(2); }
+  for (const x of rows) if (x.chg >= 20 && x.qv >= 3e6 && !st.pumps.some(p => p.base === x.base && now - p.t0 < 3 * D1)) { st.pumps.unshift({ base: x.base, t0: now, px0: x.last, chg0: +x.chg.toFixed(1), qv0: Math.round(x.qv), hi: x.last, lo: x.last, last: x.last, top20: alts.includes(x.base), rs: !!(st.rs && st.rs.top.includes(x.base)) }); log(`暴漲雷達｜${x.base} 24 小時漲 ${x.chg.toFixed(1)}%、成交額 ${(x.qv / 1e6).toFixed(1)} 百萬美元（只記錄追蹤，不下單）`); }
+  st.pumps = st.pumps.filter(p => now - p.t0 < 30 * D1).slice(0, 150);
+} catch (e) { console.log("暴漲雷達失敗", e.message); }
 st.alts = alts;
 st.log = st.log.slice(0, 120);
 st.updated = new Date(now).toISOString();

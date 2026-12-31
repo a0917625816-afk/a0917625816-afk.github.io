@@ -191,6 +191,17 @@ footer{display:none}
   </div>
 
   </section>
+  <section class="page" data-page="pump" hidden>
+  <h2>🚀 暴漲雷達 <span class="tag" id="pumpUpd">忽然暴漲的幣：偵測、查原因、紙上追蹤</span></h2>
+  <div class="flowtop" id="pumpTop"></div>
+  <div id="pumpBody"></div>
+  <div class="card rules" style="margin-top:14px">
+    <p><b>怎麼偵測</b>：機器人每 5 分鐘掃 BingX 全部合約，24 小時漲 20% 以上、成交額 300 萬美元以上就記下來（同一個幣 3 天內只記一次）。</p>
+    <p><b>紙上追蹤</b>：記下偵測當下的價格，之後 1 小時、4 小時、24 小時、72 小時各量一次，看「如果當下追進去」是賺是賠。</p>
+    <p><b>查原因</b>：調查員每 6 小時上網查這些幣為什麼漲，分成：上架交易所、合作或產品消息、回購或銷毀、板塊輪動、社群炒作或軋空、查不到。</p>
+    <p><b>老實說</b>：目前<b>只記錄、不下單</b>。看到暴漲才追，常常買在最高點；要先累積資料，弄清楚哪一種原因的暴漲之後還會續漲，再把那一種變成進場規則。另外已經在跑的小幣兩席，做的就是「20 日最強 10 名」突破，暴漲幣只要成交額夠大也會被它們接到。</p>
+  </div>
+  </section>
   <section class="page" data-page="whale" hidden>
   <h2>🐋 主力雷達 <span class="tag" id="flowUpd">自製偵測：量能＋主動買賣＋未平倉＋大戶多空比＋大單</span></h2>
   <div class="flowtop" id="flowTop"></div>
@@ -244,7 +255,7 @@ footer{display:none}
 
   </section>
 </main>
-<nav class="dock" id="dock" aria-label="分頁"><button data-go="">🏢 辦公室</button><button data-go="books">💰 子帳戶</button><button data-go="term">📈 交易終端</button><button data-go="whale">🐋 主力雷達</button><button data-go="bt">🔬 回測對照</button><button data-go="ceo">👑 CEO 裁決</button><button data-go="deb">⚔️ 多空辯論</button><button data-go="plug">🧩 外掛收集</button><button data-go="log">🛰️ 動態紀錄</button><button data-go="rules">📘 規則</button></nav>
+<nav class="dock" id="dock" aria-label="分頁"><button data-go="">🏢 辦公室</button><button data-go="books">💰 子帳戶</button><button data-go="term">📈 交易終端</button><button data-go="pump">🚀 暴漲雷達</button><button data-go="whale">🐋 主力雷達</button><button data-go="bt">🔬 回測對照</button><button data-go="ceo">👑 CEO 裁決</button><button data-go="deb">⚔️ 多空辯論</button><button data-go="plug">🧩 外掛收集</button><button data-go="log">🛰️ 動態紀錄</button><button data-go="rules">📘 規則</button></nav>
 <footer>全部是虛擬單，不是投資建議。下單判斷：BingX 公開行情；網頁即時行情：幣安合約公開行情。</footer>
 
 <script type="module">
@@ -448,6 +459,7 @@ function tickUI() {
 setInterval(() => { if (obDirty) { obDirty = false; renderOB(); } }, 700);
 function selectSym(b) { if (!b || b === T.sym) return; T.sym = b; T.tk = 0; LIVE.book = null; renderMk(); renderTicket(); loadChart(); if (pageOpen) document.querySelector(".chartw").scrollIntoView({ behavior: "smooth", block: "nearest" }); }
 $("mk").addEventListener("click", e => selectSym(e.target.closest("button")?.dataset.sym));
+$("pumpBody").addEventListener("click", e => { if (e.target.closest("a")) return; const el = e.target.closest("[data-sym]"); if (el) { const b = el.dataset.sym; location.hash = "term"; setTimeout(() => selectSym(b), 60); } });
 $("flowTable").addEventListener("click", e => { const el = e.target.closest("[data-sym]"); if (el) { const b = el.dataset.sym; location.hash = "term"; setTimeout(() => selectSym(b), 60); } });
 $("bbody").addEventListener("click", e => { const el = e.target.closest("[data-sym]"); if (el) selectSym(el.dataset.sym); });
 $("btabs").addEventListener("click", e => { const k = e.target.closest("button")?.dataset.bt; if (k) { T.tab = k; renderBottom(); } });
@@ -533,6 +545,17 @@ function renderTape() {
 setInterval(() => { if (tapeDirty && curPage() === "whale") { tapeDirty = false; renderTape(); } }, 800);
 setInterval(() => { if (document.hidden) return; if (curPage() === "whale") { if (Date.now() - FLOW.t > 85000) loadFlow(true); } else if (Date.now() - FLOW.t > 175000) loadFlow(false); }, 10000);
 
+// ───────── 暴漲雷達 ─────────
+let PJ = null;
+function renderPump() {
+  if (!V2) return; const P = V2.pumps || [], f = v => v == null ? "—" : `<span class="${sgn(v)}">${pct(v)}</span>`;
+  const why = p => (PJ?.items || []).find(x => x.base === p.base && Math.abs((x.t0 || 0) - p.t0) < 3 * 864e5);
+  const st = k => { const a = P.filter(p => p[k] != null); return a.length ? `<b class="${sgn(a.reduce((s, p) => s + p[k], 0))}">${pct(a.reduce((s, p) => s + p[k], 0) / a.length)}</b><span>${a.length} 個・賺的佔 ${(a.filter(p => p[k] > 0).length / a.length * 100).toFixed(0)}%</span>` : `<b>—</b><span>還沒有資料</span>`; };
+  $("pumpUpd").textContent = `已記錄 ${P.length} 個・原因更新：${PJ?.updated ? tw(Date.parse(PJ.updated)) : "調查員還沒跑"}`;
+  $("pumpTop").innerHTML = [["r1h", "追進去 1 小時後平均"], ["r4h", "4 小時後平均"], ["r24h", "24 小時後平均"], ["r72h", "72 小時後平均"]].map(([k, l]) => `<div><span>${l}</span>${st(k)}</div>`).join("");
+  $("pumpBody").innerHTML = P.length ? `<div class="tw"><table><thead><tr><th>合約</th><th>偵測時間</th><th>當時 24 小時漲幅</th><th>成交額</th><th>偵測價</th><th>現價</th><th>偵測後</th><th>最高曾到</th><th>1 時後</th><th>4 時後</th><th>24 時後</th><th>72 時後</th><th>原因類型</th><th>原因</th></tr></thead><tbody>${P.map(p => { const m = markOf(p.base) ?? p.last, w = why(p); return `<tr class="clk" data-sym="${p.base}"><td><b>${p.base}USDT</b>${p.rs ? '<span class="hot">最強 10 名</span>' : ""}</td><td class="num">${tw(p.t0)}</td><td class="num up">${pct(p.chg0)}</td><td class="num">${qvf(p.qv0)}</td><td class="num">${px(p.px0)}</td><td class="num">${px(m)}</td><td class="num">${f((m / p.px0 - 1) * 100)}</td><td class="num">${f((p.hi / p.px0 - 1) * 100)}</td><td class="num">${f(p.r1h)}</td><td class="num">${f(p.r4h)}</td><td class="num">${f(p.r24h)}</td><td class="num">${f(p.r72h)}</td><td>${esc(w?.type || "待查")}</td><td style="white-space:normal;min-width:240px">${w ? esc(w.why) + (w.src ? ` <a href="${esc(w.src)}" target="_blank" rel="noopener">來源</a>` : "") : "—"}</td></tr>`; }).join("")}</tbody></table></div>` : `<div class="empty">目前沒有偵測到暴漲的幣。</div>`;
+}
+
 // ───────── 分頁 ─────────
 let pageOpen = false;
 function route() {
@@ -541,7 +564,7 @@ function route() {
   $("pages").hidden = !pg; pageOpen = !!pg;
   document.querySelectorAll("#dock button").forEach(b => { if ((b.dataset.go || "") === (pg ? id : "")) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
   $("pgTitle").textContent = pg ? document.querySelector(`#dock button[data-go="${id}"]`).textContent : "";
-  if (V2) connectWS(); if (id === "whale") { renderFlow(); loadFlow(true); }
+  if (V2) connectWS(); if (id === "whale") { renderFlow(); loadFlow(true); } if (id === "pump") renderPump();
   if (pg) { $("pages").scrollTop = 0; if (id === "term" && chart) setTimeout(() => chart.timeScale().scrollToRealTime(), 50); }
 }
 $("dock").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; const g = b.dataset.go || ""; if (g) location.hash = g; else history.replaceState(null, "", location.pathname + location.search), route(); });
@@ -859,7 +882,7 @@ async function load() {
     I2 = b || { ceo: {} }; if (k) K2 = k;
     if (a) {
       V2 = a; $("upd").textContent = "機器人更新：" + tw(Date.parse(V2.updated));
-      renderBooks(); renderTerm(); renderTags(); kpi();
+      renderBooks(); renderTerm(); renderTags(); kpi(); fetch("../pumps.json?t=" + Date.now()).then(r => r.ok ? r.json() : null).then(j => { if (j) PJ = j; renderPump(); }).catch(() => renderPump());
       $("log").innerHTML = (V2.log || []).length ? V2.log.map(l => `<div><time>${tw(l.t)}</time>${esc(l.m)}</div>`).join("") : "等待第一筆動態…";
       if (first) { first = false; loadFlow(curPage() === "whale"); await loadChart(); Promise.all([...new Set(ROLES.map(coinOfRole))].map(b => getKl(b, "15m"))).then(() => { drawDesks(); bigDirty = true; }); }
     } else { $("upd").textContent = "雲端帳戶第一次運算中，幾分鐘後再來看"; }
