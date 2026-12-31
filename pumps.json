@@ -1,6 +1,33 @@
 {
- "updated": "2026-12-31T06:38:02.864Z",
+ "updated": "2026-12-31T12:38:32.058Z",
  "items": [
+  {
+   "base": "MAGMA",
+   "t0": 1798710990134,
+   "type": "上架交易所",
+   "why": "12/29 Upbit公告上架，四天漲約25倍；24小時合約爆倉約3086萬美元、空單佔81%",
+   "src": "https://www.blocktempo.com/magma-sui-dex-surge-onchain-whale-liquidity-upbit/",
+   "conf": "高",
+   "checked": "2026-12-31T12:38:32.058Z"
+  },
+  {
+   "base": "TURBO",
+   "t0": 1798707988590,
+   "type": "上架交易所",
+   "why": "12/31 Upbit公告上架TURBO（同批POPCAT、USDGO），預定當日開放交易，24小時漲約22%",
+   "src": "https://crypto.news/upbit-usdgo-popcat-turbo-listing-memecoin-rally/",
+   "conf": "高",
+   "checked": "2026-12-31T12:38:32.058Z"
+  },
+  {
+   "base": "SKYAI",
+   "t0": 1798701986933,
+   "type": "查不到",
+   "why": "查不到明確消息",
+   "src": "",
+   "conf": "低",
+   "checked": "2026-12-31T12:38:32.058Z"
+  },
   {
    "base": "STRK",
    "t0": 1798698087772,
@@ -30,15 +57,21 @@
   }
  ],
  "stats": {
-  "合作或產品消息": {
-   "n": 1,
+  "上架交易所": {
+   "n": 2,
    "r4h": null,
    "r24h": null,
    "win24": null
   },
   "查不到": {
-   "n": 2,
-   "r4h": null,
+   "n": 3,
+   "r4h": -12.4,
+   "r24h": null,
+   "win24": null
+  },
+  "合作或產品消息": {
+   "n": 1,
+   "r4h": 0.5,
    "r24h": null,
    "win24": null
   }
