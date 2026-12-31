@@ -234,12 +234,11 @@ footer{display:none}
   <h2>📘 規則</h2>
   <div class="card rules">
     <p><b>本金</b>：10,000 美元，四個子帳戶各 2,500，分開記帳。目標只有一個：<b>本金成長</b>。每筆止損時固定賠該帳戶 2%。</p>
-    <p><b>12/28 三日復盤重驗：這四套規則原本的「合格」撤回，降為觀察</b>（詳見回測對照）。12/26 換上的規則仍照跑虛擬單，等找到通過重驗的替代規則再換。共同點：全部看 4 小時、只順 200 均線方向、價格止損 5%、TP1＝1R 平 1/3 並把止損移到成本、TP2＝2R 再平 1/3、TP3＝3R 全平、最長抱 45 天。</p>
-    <p><b>主流幣長單</b>（比特幣、以太幣、SOL）：在 SNR 收盤關鍵位預掛限價等回檔。<b>12/31 起同時最多 1 張</b>（原本 3 張常押同一邊、一起賠）：兩段重驗從 −0.013R 變成 +0.037R／+0.080R，回落從約 53% 降到約 22%。優勢很薄，觀察中。套保保護利潤也測過：比原規則好一點，但配上「最多 1 張」反而變差，所以沒有擴大。</p>
-    <p><b>主流幣突破</b>（比特幣、以太幣、SOL）：4 小時收盤突破 55 根新高／新低就市價追。原本回測每筆 +0.156R，重驗是 +0.062R 與 +0.076R，四席位裡唯一兩段都賺的，但優勢偏薄。</p>
-    <p><b>小幣 A／B</b>：同樣突破 55 根，再加一條「要跟比特幣大方向同向」。A 做成交額前 10 大（2 倍），B 做第 11～20（10 倍）。原本回測每筆 +0.096R，重驗 A 是 +0.027R 與 −0.009R、B 是 −0.057R 與 −0.008R，沒有優勢。進場前實測買賣價差，來回成本超過 0.3% 的幣不做。</p>
-    <p><b>套保</b>：主流幣長單的比特幣部位賺到 0.5R 以上、碰到反向關鍵位又插針收回時，開主倉一半的反向單保護。<b>熔斷</b>：任一子帳戶連虧 5 筆或從最高點回落 20%，停新單 3 天。</p>
-    <p><b>老實說</b>：①原本回測用挑好的 21 個老幣、沒算資金費率，結果太樂觀。②小幣兩席沒有優勢，回落又大，是目前最該換掉的。③1 小時級別、緊止損接插針、斐波重疊，在回測裡都不賺或不穩，已經不用。④回測沒算套保，機器人帳面也還沒扣資金費率（重驗估每筆約 0.01R，影響很小）。⑤行情來源：機器人用 BingX（每 5 分鐘），網頁即時畫面用幣安合約，價格會差一點點。</p>
+    <p><b>12/31 大量篩選後全面換版</b>：電腦把進場、止損、出場、方向、幣池等條件排列組合，主流幣 1,800 種全跑、小幣抽跑 1,419 種，每一種都跑 2021～2024 與 2024～2026 兩段。結論：挑「最賺的那一組」沒有用（到下一段多半失靈），但<b>有幾類做法兩段都站得住</b>，新規則選的是這幾類裡居中的組合。</p>
+    <p><b>主流幣</b>（比特幣、以太幣、SOL）：突破 55 根＋順 200 均線＋止損放在 3 倍波動外＋多空都做。這一類 48 組有 85% 兩段都賺。<b>波段</b>席位不設停利、跌破前 20 根低點才出場，同時最多 1 張；<b>突破</b>席位 1R／2R／3R 分批停利，同時最多 3 張。原本的「關鍵位掛單」是最差的一類（只有 18% 兩段都賺），已停用。</p>
+    <p><b>小幣</b>：只做「全市場 20 日最強 10 名」裡成交額夠大的幣，而且比特幣要在 4 小時 200 均線上方，只做多。這一類 45 組有 84% 兩段都賺。A 做前 20 大、突破 55 根、不設停利讓獲利跑；B 做前 10 大、突破 100 根、分批停利。原本固定止損 5% 是最差的一類（21%），已停用。<b>比特幣在均線下方時小幣兩席空手</b>，因為放空最強的幣回測兩段都虧。</p>
+    <p><b>槓桿</b>依止損距離自動調整（上限：主流幣與小幣 B 10 倍、小幣 A 5 倍），強平價一定在止損外面；每筆止損仍固定賠該帳戶 2%。<b>熔斷</b>：連虧 5 筆或從最高點回落 20%，停新單 3 天，之後從現值重新起算。換版前開的舊單照原本的止損與停利跑完。</p>
+    <p><b>老實說</b>：①這次是「先看過兩段資料再挑類別」，所以回測數字不能當保證，真正的驗證是接下來的實單。②讓獲利跑的做法勝率只有三成左右，會常常小賠，靠少數幾筆大賺；小幣那類在 2024 年後很依賴一兩個暴漲幣。③回落估計約 25～40%。④行情來源：機器人用 BingX（每 5 分鐘），網頁即時畫面用幣安合約，價格會差一點點。</p>
     <p>經驗手冊：<a href="https://github.com/a0917625816-afk/a0917625816-afk.github.io/blob/main/docs/%E7%B6%93%E9%A9%97%E6%89%8B%E5%86%8A.md" target="_blank" rel="noopener">打開</a>｜舊系統（群星指揮艙）：<a href="../office/">前往</a></p>
   </div>
 
@@ -266,7 +265,7 @@ const sgn = v => v > 0 ? "up" : v < 0 ? "dn" : "";
 const pm = v => (v > 0 ? "+" : "") + usd(v);
 const pct = v => v == null || !isFinite(v) ? "—" : (v > 0 ? "+" : "") + v.toFixed(2) + "%";
 const dur = ms => { const h = ms / 36e5; return h < 1 ? Math.round(h * 60) + " 分" : h < 48 ? h.toFixed(1) + " 時" : (h / 24).toFixed(1) + " 天"; };
-const BOOKS = [["btcLong", "主流幣長單"], ["btcShort", "主流幣突破"], ["altA", "小幣 A"], ["altB", "小幣 B"]];
+const BOOKS = [["btcLong", "主流幣波段"], ["btcShort", "主流幣突破"], ["altA", "小幣 A"], ["altB", "小幣 B"]];
 const BCOL = { btcLong: "#ffb34d", btcShort: "#3ee0ff", altA: "#b98cff", altB: "#ff4fd8" };
 const MAXH = { btcLong: 45 * 864e5, btcShort: 45 * 864e5, altA: 45 * 864e5, altB: 45 * 864e5 };
 const IVMS = { "15m": 9e5, "1h": 36e5, "4h": 144e5 };
@@ -427,11 +426,11 @@ function renderBottom() {
 }
 function posCard(p) {
   const bk = V2.books[p.bk], L = p.side === "long", { m, u, roe } = unrealOf(p), dir = L ? 1 : -1;
-  const lo = Math.min(p.stop0, p.tp?.at(-1) ?? p.e), hi = Math.max(p.stop0, p.tp?.at(-1) ?? p.e), pos = v => { const x = (v - lo) / (hi - lo || 1) * 100; return (L ? x : 100 - x).toFixed(1); };
+  const far = p.tp?.at(-1) ?? (p.e + dir * 3 * p.r), lo = Math.min(p.stop0, far), hi = Math.max(p.stop0, far), pos = v => { const x = (v - lo) / (hi - lo || 1) * 100; return (L ? x : 100 - x).toFixed(1); };
   const held = Date.now() - p.t;
-  return `<div class="pc" data-sym="${p.base}" data-id="${esc(p.id)}"><div class="hd"><span class="t">${p.base}USDT 永續</span><span class="tg ${L ? "l" : "s"}">${L ? "多" : "空"}</span><span class="tg n">逐倉 ${bk.lev}x</span><span class="tg g" style="color:${BCOL[p.bk]}">${BOOKS.find(b => b[0] === p.bk)[1]}</span>${p.kind === "套保" ? '<span class="tg n">套保單</span>' : ""}<span class="pnl ${sgn(u)}" data-u="${esc(p.id)}">${pm(u)}<small>${pct(roe)}（報酬率）</small></span></div>
+  return `<div class="pc" data-sym="${p.base}" data-id="${esc(p.id)}"><div class="hd"><span class="t">${p.base}USDT 永續</span><span class="tg ${L ? "l" : "s"}">${L ? "多" : "空"}</span><span class="tg n">逐倉 ${p.lev ?? (p.margin ? Math.round(p.notional / p.margin) : bk.lev)}x</span><span class="tg g" style="color:${BCOL[p.bk]}">${BOOKS.find(b => b[0] === p.bk)[1]}</span>${p.kind === "套保" ? '<span class="tg n">套保單</span>' : ""}<span class="pnl ${sgn(u)}" data-u="${esc(p.id)}">${pm(u)}<small>${pct(roe)}（報酬率）</small></span></div>
   <div class="fs"><div>持倉數量<b>${qf(p.qty * p.left)} ${p.base}</b></div><div>開倉均價<b>${px(p.e)}</b></div><div>標記價格<b data-px="${p.base}">${px(m)}</b></div><div>強平價格<b style="color:#b98cff">${px(p.liq)}</b></div><div>保證金<b>${usd(p.margin * p.left)}</b></div><div>已實現<b class="${sgn(p.realized)}">${pm(p.realized || 0)}</b></div>
-  <div>止損<b class="dn">${px(p.stop)}${p.stop === p.e ? "（成本）" : ""}</b></div>${(p.tp || []).map((t, i) => `<div>TP${i + 1}${i < p.hit ? " ✓ 已達" : ""}<b class="up">${px(t)}</b></div>`).join("")}<div>開倉時間<b>${tw(p.t)}</b></div><div>已持倉／最長<b>${dur(held)}／${dur(p.maxHold ?? MAXH[p.bk])}</b></div></div>
+  <div>止損<b class="dn">${px(p.stop)}${p.stop === p.e ? "（成本）" : ""}</b></div>${(p.tp || []).map((t, i) => `<div>TP${i + 1}${i < p.hit ? " ✓ 已達" : ""}<b class="up">${px(t)}</b></div>`).join("")}${p.trail ? `<div>出場線（前 ${p.trail} 根${L ? "低" : "高"}點）<b class="up">${px(p.trailPx)}</b></div>` : ""}<div>開倉時間<b>${tw(p.t)}</b></div><div>已持倉／最長<b>${dur(held)}／${dur(p.maxHold ?? MAXH[p.bk])}</b></div></div>
   <div class="bar" title="止損 → 現價 → TP3"><i style="left:0;width:${pos(p.e)}%;background:#f6465d55"></i><i style="left:${pos(p.e)}%;right:0;background:#2ebd8544"></i>${m ? `<i style="left:calc(${Math.max(0, Math.min(100, pos(m)))}% - 2px);width:4px;background:#fff"></i>` : ""}</div>
   <div class="why">進場理由：斐波 ${esc(p.fib)}｜${esc(p.snr)}</div></div>`;
 }
@@ -701,10 +700,10 @@ function makeMonitor(w, h, tex) {
 }
 
 const ROLES = [
-  { id: "btcLong", name: "主流幣長單員", color: 0xffb34d, pos: [-4.8, -3.6], coin: "BTC", desc: "比特幣、以太幣、SOL。4 小時 SNR 關鍵位預掛限價，只順 200 均線方向，價格止損 5%（2 倍＝保證金 10%），最長抱 45 天，TP1-3 分批，同時最多 1 張（12/31 第八十二輪過關，優勢薄，觀察中）。" },
-  { id: "btcShort", name: "主流幣突破員", color: 0x3ee0ff, pos: [-1.6, -3.6], coin: "BTC", desc: "比特幣、以太幣、SOL。4 小時收盤突破 55 根新高或新低、且順 200 均線就市價追進，止損 5%、2 倍，TP1-3 分批，最長 45 天。12/28 重驗小賺但優勢薄，觀察中。" },
-  { id: "altA", name: "小幣獵人 A", color: 0xb98cff, pos: [1.6, -3.6], desc: "成交額前 10 大小幣。4 小時突破 55 根＋順自己 200 均線＋跟比特幣大方向同向才進，止損 5%、2 倍。12/28 重驗不合格，觀察中。" },
-  { id: "altB", name: "小幣獵人 B（10 倍）", color: 0xff4fd8, pos: [4.8, -3.6], desc: "成交額第 11～20 的小幣，規則同小幣 A，槓桿 10 倍（每筆風險一樣是帳戶 2%，只是佔用保證金少）。實測成本超過 0.3% 的幣不做。12/28 重驗不合格，觀察中。" },
+  { id: "btcLong", name: "主流幣波段員", color: 0xffb34d, pos: [-4.8, -3.6], coin: "BTC", desc: "比特幣、以太幣、SOL。4 小時收盤突破 55 根、順 200 均線才進；止損放在 3 倍波動外；不設停利，等 4 小時收盤跌破前 20 根低點（空單是突破高點）才出場，讓賺的單一直跑。同時最多 1 張。" },
+  { id: "btcShort", name: "主流幣突破員", color: 0x3ee0ff, pos: [-1.6, -3.6], coin: "BTC", desc: "比特幣、以太幣、SOL。進場跟波段員一樣（突破 55 根、順 200 均線、3 倍波動止損），但分批停利：1R、2R、3R 各出一部分。同時最多 3 張。" },
+  { id: "altA", name: "小幣獵人 A", color: 0xb98cff, pos: [1.6, -3.6], desc: "成交額前 20 大、而且是全市場 20 日最強 10 名的幣才做。突破 55 根、順 200 均線、比特幣也在均線上方才進，只做多；3 倍波動止損，不設停利，跌破前 20 根低點出場。比特幣在均線下方時空手。" },
+  { id: "altB", name: "小幣獵人 B（最高 10 倍）", color: 0xff4fd8, pos: [4.8, -3.6], desc: "成交額前 10 大、20 日最強 10 名。突破 100 根才進，只做多，3 倍波動止損，1R、2R、3R 分批停利。槓桿依止損距離自動調整，最高 10 倍。比特幣在均線下方時空手。" },
   { id: "hedge", name: "套保員", color: 0x7fffd4, pos: [-4.8, 0.2], coin: "BTC", desc: "比特幣長單浮盈 ≥0.5R、碰反向關鍵位又插針收回時，開主倉一半的反向單保護獲利。" },
   { id: "bull", name: "多方辯手", color: 0x2ebd85, pos: [-1.6, 0.2], coin: "BTC", desc: "每天提出三個最強做多理由、預先反駁空方，並自承最大弱點。" },
   { id: "bear", name: "空方辯手", color: 0xf6465d, pos: [1.6, 0.2], coin: "BTC", desc: "每天提出三個最強做空理由、預先反駁多方，並自承最大弱點。" },
@@ -825,7 +824,7 @@ function renderBooks() {
     <div class="row"><span>已結束</span><b>${s.n || 0} 筆・勝率 ${s.n ? s.win + "%" : "—"}</b></div>
     <div class="row"><span>平均每筆</span><b class="${sgn(s.avgR)}">${s.avgR == null ? "—" : (s.avgR > 0 ? "+" : "") + s.avgR + "R"}</b></div>
     <div class="row"><span>持倉／掛單</span><b>${(b.open || []).length}／${live}</b></div>
-    <div style="margin-top:6px"><span class="pill">價格止損 ${+(b.stopPct * 100).toFixed(2)}%</span><span class="pill">${b.lev} 倍</span>${b.paused ? '<span class="pill warn">熔斷暫停中</span>' : '<span class="pill on">運作中</span>'}</div></div>`;
+    <div style="margin-top:6px"><span class="pill">${b.atrK ? "止損 " + b.atrK + " 倍波動" : "價格止損 " + +(b.stopPct * 100).toFixed(2) + "%"}</span><span class="pill">${b.atrK ? "最高 " : ""}${b.lev} 倍</span>${b.noTp ? '<span class="pill">不設停利</span>' : ""}${b.paused ? '<span class="pill warn">熔斷暫停中</span>' : '<span class="pill on">運作中</span>'}</div></div>`;
   }).join("");
 }
 function renderIntel() {
@@ -848,10 +847,10 @@ function renderTags() {
   drawTag("ceo", (I2?.ceo?.verdict || "主持中").slice(0, 12), "#f5c56b");
 }
 async function loadBT() {
-  // 每席位：原本回測平均R；重驗前段、後段 [筆數, 勝率, 平均R, 期末美元, 回落%]；重驗判定
-  const R = { btcLong: [0.155, [165, 55, 0.037, 2713, 23.2], [95, 57, 0.080, 2841, 21.6], "剛過關（觀察）"], btcShort: [0.156, [436, 54, 0.062, 3656, 29.6], [269, 55, 0.076, 3320, 26.1], "觀察（小賺）"], altA: [0.096, [1366, 50, 0.027, 2940, 61.5], [855, 51, -0.009, 1378, 59], "不合格"], altB: [0.096, [1264, 48, -0.057, 343, 89], [905, 50, -0.008, 1260, 79.6], "不合格"] };
+  // 每席位：依據；前段、後段 [筆數, 勝率, 平均R, 期末美元, 回落%]
+  const R = { btcLong: ["這一組本身", [113, 0, 0.3, 4466, 12.2], [89, 0, 0.217, 3476, 11.1]], btcShort: ["這一組本身", [284, 0, 0.178, 6048, 27.6], [244, 0, 0.067, 3066, 29]], altA: ["同類 12 組的中位數", [284, 0, 0.531, 22655, 27], [210, 0, 0.636, 9295, 36]], altB: ["同類 47 組的中位數", [0, 0, 0.257, 6256, 23], [0, 0, 0.198, 3185, 28]] };
   const rr = v => `<td class="num ${sgn(v)}">${v > 0 ? "+" : ""}${v}R</td>`, seg = a => rr(a[2]) + `<td class="num ${sgn(a[3] - 2500)}">${usd(a[3])}</td><td class="num">${a[4]}%</td>`;
-  $("bt").innerHTML = `<div class="tw"><table><thead><tr><th>子帳戶</th><th>重驗判定</th><th>原本回測</th><th>前段平均每筆</th><th>前段期末</th><th>前段回落</th><th>後段平均每筆</th><th>後段期末</th><th>後段回落</th><th>實際筆數</th><th>實際平均每筆</th><th>實際權益</th></tr></thead><tbody>${BOOKS.map(([k, nm]) => { const r = R[k], v = V2?.books?.[k]; return `<tr><td><b>${nm}</b></td><td class="${r[3] === "不合格" ? "dn" : ""}">${r[3]}</td>${rr(r[0])}${seg(r[1])}${seg(r[2])}<td class="num">${v?.stats?.n ?? 0}</td><td class="num ${sgn(v?.stats?.avgR)}">${v?.stats?.avgR == null ? "—" : (v.stats.avgR > 0 ? "+" : "") + v.stats.avgR + "R"}</td><td class="num">${usd(v?.equity ?? v?.usd)}</td></tr>`; }).join("")}</tbody></table></div><p style="font-size:13px;color:#7d8bad;line-height:1.7">前段＝2021 年 1 月～2024 年 3 月，後段＝2024 年 4 月～2026 年 11 月，每段各從 2,500 美元開始。重驗跟原本回測的差別：改用幣安合約資料、每天重排成交額前 20 名、把後來沒落或下架的幣也算進去、加上資金費率。四個席位合併從 10,000 美元起：前段剩 8,687、後段剩 7,924，代表現行規則整體沒有優勢。替代規則也測了，沒過關，所以還沒換。實際筆數含 12/26 換規則之前的舊單（小幣 B 的 3 筆）。</p>`;
+  $("bt").innerHTML = `<div class="tw"><table><thead><tr><th>子帳戶</th><th>回測數字來源</th><th>前段平均每筆</th><th>前段期末</th><th>前段回落</th><th>後段平均每筆</th><th>後段期末</th><th>後段回落</th><th>實際筆數</th><th>實際平均每筆</th><th>實際權益</th></tr></thead><tbody>${BOOKS.map(([k, nm]) => { const r = R[k], v = V2?.books?.[k]; return `<tr><td><b>${nm}</b></td><td>${r[0]}</td>${seg(r[1])}${seg(r[2])}<td class="num">${v?.stats?.n ?? 0}</td><td class="num ${sgn(v?.stats?.avgR)}">${v?.stats?.avgR == null ? "—" : (v.stats.avgR > 0 ? "+" : "") + v.stats.avgR + "R"}</td><td class="num">${usd(v?.equity ?? v?.usd)}</td></tr>`; }).join("")}</tbody></table></div><p style="font-size:13px;color:#7d8bad;line-height:1.7">前段＝2021 年 1 月～2024 年 3 月，後段＝2024 年 4 月～2026 年 11 月，每段各從 2,500 美元開始；幣安合約資料、含下架幣、含資金費率。12/31 用大量篩選（第八十三、八十四輪）換版：不挑最賺的一組，挑「兩段都站得住的那一類」。這些數字是看過兩段資料後挑的，會偏樂觀；小幣前段的數字來自 2021 年大多頭，不會重演。實際筆數含換版前的舊單，要等新規則累積 30 筆才能跟回測比。</p>`;
 }
 let first = true;
 async function load() {
